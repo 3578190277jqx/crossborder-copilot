@@ -109,6 +109,7 @@ def export_approved_product(
     product_id: str,
     export_format: str,
     actor_id: str,
+    channel: str = "csv_file",
 ) -> ListingExport:
     product = db.scalar(
         select(ProductDraft).where(ProductDraft.id == product_id, ProductDraft.tenant_id == tenant_id)
@@ -161,10 +162,12 @@ def export_approved_product(
     export_rec = ListingExport(
         tenant_id=tenant_id,
         product_id=product.id,
+        channel=channel,
         export_format=export_format,
         target_platform=product.target_platform,
         file_path=str(out_path),
         delivery_status="exported_file_only",
+        attempts=1,
         created_by=actor_id,
     )
     db.add(export_rec)

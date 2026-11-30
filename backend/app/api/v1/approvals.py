@@ -70,6 +70,12 @@ def decide_approval(
             "status": task.status,
             "decision_comment": task.decision_comment,
             "workflow_run_id": task.workflow_run_id,
+            # Present for approved product_listing tasks: result of the post-approval
+            # export step (file package only, never a faked platform publish).
+            "post_approval_export": (task.payload_json or {}).get("post_approval_export"),
+            # Present for approved support_ticket tasks: result of the post-approval
+            # customer-reply delivery (honest delivery_status, never a faked send).
+            "post_approval_delivery": (task.payload_json or {}).get("post_approval_delivery"),
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

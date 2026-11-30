@@ -61,8 +61,14 @@ async def run_product_listing_workflow(
     if is_hit:
         return run
 
+    # Capture the pre-run status so a failed rerun can never downgrade a product that
+    # was already approved/exported. Hardcoding "imported" here silently destroyed
+    # approval state whenever a rerun failed (found during Phase 1 takeover).
+    previous_status = product.status
+
     product.status = "processing"
     product.latest_workflow_run_id = run.id
+    run.input_payload = {**(run.input_payload or {}), "previous_status": previous_status}
     db.commit()
 
     t_start = time.perf_counter()
@@ -351,11 +357,17 @@ async def run_product_listing_workflow(
                 "trace_id": trace_id,
             }
         )
-    except Exception:
+    except Exception as exc:
+        # Defence in depth: an exception may escape without passing through
+        # execute_workflow_node (which is the only place that normally marks the run as
+        # failed). Without this, the run stays "running" forever and the UI shows a
+        # zombie execution that never finishes.
         p_row = db.get(ProductDraft, product.id)
         if p_row:
-            p_row.status = "imported"
-            db.commit()
+            p_row.status = previous_status
+        run.status = "failed"
+        run.error_message = run.error_message or f"Workflow aborted before completion: {exc}"
+        db.commit()
         raise
 
     db.refresh(run)

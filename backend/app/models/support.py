@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -43,6 +43,24 @@ class CustomerMessage(Base):
     handoff_reason: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     prompt_injection_flagged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     workflow_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Delivery state lives here, not on `sender`: an AI reply that never reached the
+    # customer must not be indistinguishable from one that did.
+    # draft -> approved -> sent | not_configured | in_workbench_only
+    delivery_status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
+    delivery_channel: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    delivery_note: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Retry state: failed deliveries are rescheduled with exponential backoff instead of
+    # waiting for a human to click "send" again.
+    delivery_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_delivery_error: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    # Citation integrity: llm_cited (all tags verified) | auto_top_k | partially_unverified | none
+    citation_mode: Mapped[str] = mapped_column(String(24), default="", nullable=False)
+    unverified_citations: Mapped[list] = mapped_column(JSON, default=list)
+    # Deterministic grounding audit: which fact-bearing sentences were (not) supported by
+    # the cited chunks.
+    grounding_json: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

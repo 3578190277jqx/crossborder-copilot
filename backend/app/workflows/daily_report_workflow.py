@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
 from app.models.workflow import WorkflowRun
+from app.services.report_consistency_service import audit_report_consistency
 from app.services.report_service import build_deterministic_report_bundle, save_daily_report
 from app.skills.executor import skill_executor
 from app.workflows.base import create_or_get_workflow_run, event_broker, execute_workflow_node
@@ -27,7 +28,11 @@ class DailyReportState(TypedDict, total=False):
     report_id: str
 
 
-def _render_markdown_report(bundle: dict[str, Any], ai_analysis: dict[str, Any]) -> str:
+def _render_markdown_report(
+    bundle: dict[str, Any],
+    ai_analysis: dict[str, Any],
+    consistency: dict[str, Any] | None = None,
+) -> str:
     m = bundle["metrics"]
     origins = ", ".join(m.get("data_origins", ["simulated"]))
     banner = (
@@ -56,6 +61,26 @@ def _render_markdown_report(bundle: dict[str, Any], ai_analysis: dict[str, Any])
         "",
         "### 关键发现",
     ]
+
+    # Numeric consistency: the narrative is LLM-written, the numbers are not. When they
+    # disagree, say so at the top of the report instead of quietly trusting the prose.
+    if consistency and consistency.get("status") == "mismatch":
+        warn = [
+            "",
+            "## 0. 数字一致性告警（自动校验）",
+            "> 以下 AI 叙述中的数字与确定性财务核算结果不一致；**以第 1 节确定性指标为准**：",
+        ]
+        for mm in consistency.get("mismatches", [])[:6]:
+            warn.append(
+                f"- `{mm['field']}`：叙述为 **{mm['claimed']}**，核算值为 **{mm['expected']}** — {mm['sentence']}"
+            )
+        lines[4:4] = warn
+    elif consistency and consistency.get("status") == "consistent":
+        lines[4:4] = [
+            "",
+            f"> 数字一致性校验通过：{consistency.get('checked_claims', 0)} 处指标陈述与确定性核算一致。",
+        ]
+
     for item in ai_analysis.get("key_findings", []):
         lines.append(f"- {item}")
 
@@ -164,7 +189,8 @@ async def run_daily_report_workflow(
         async def _op():
             bundle = state["bundle"]
             ai_analysis = state["ai_analysis"]
-            md = _render_markdown_report(bundle, ai_analysis)
+            consistency = audit_report_consistency(ai_analysis, bundle["metrics"])
+            md = _render_markdown_report(bundle, ai_analysis, consistency)
             all_anomalies = bundle["metrics"].get("anomalies", []) + [
                 {"code": "order_anomaly", "severity": oa["severity"], "message": f"{oa['order_no']}: {oa['reason']}"}
                 for oa in bundle.get("order_anomalies", [])
@@ -179,6 +205,7 @@ async def run_daily_report_workflow(
                 anomalies=all_anomalies,
                 inventory_alerts=bundle["inventory_alerts"],
                 ai_summary_markdown=md,
+                consistency=consistency,
                 workflow_run_id=run.id,
                 webhook_url=webhook_url,
             )
@@ -187,6 +214,11 @@ async def run_daily_report_workflow(
                 "report_date": rep.report_date.isoformat(),
                 "delivery_channels": rep.delivery_channels,
                 "data_origin": rep.data_origin,
+                "consistency": {
+                    "status": consistency["status"],
+                    "checked_claims": consistency["checked_claims"],
+                    "mismatch_count": consistency["mismatch_count"],
+                },
             }
 
         res = await execute_workflow_node(
@@ -211,17 +243,25 @@ async def run_daily_report_workflow(
     graph_builder.add_edge("save_dispatch", END)
 
     compiled = graph_builder.compile()
-    await compiled.ainvoke(
-        {
-            "tenant_id": tenant_id,
-            "shop_id": shop_id,
-            "report_date": rep_date_str,
-            "base_currency": base_currency,
-            "actor_id": actor_id,
-            "workflow_run_id": run.id,
-            "trace_id": trace_id,
-            "webhook_url": webhook_url,
-        }
-    )
+    try:
+        await compiled.ainvoke(
+            {
+                "tenant_id": tenant_id,
+                "shop_id": shop_id,
+                "report_date": rep_date_str,
+                "base_currency": base_currency,
+                "actor_id": actor_id,
+                "workflow_run_id": run.id,
+                "trace_id": trace_id,
+                "webhook_url": webhook_url,
+            }
+        )
+    except Exception as exc:
+        # Same defence as the listing workflow: never leave a run stuck in "running"
+        # when the exception escapes outside execute_workflow_node.
+        run.status = "failed"
+        run.error_message = run.error_message or f"Daily report workflow aborted: {exc}"
+        db.commit()
+        raise
     db.refresh(run)
     return run

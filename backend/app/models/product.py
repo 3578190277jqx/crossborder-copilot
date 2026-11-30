@@ -62,9 +62,20 @@ class ListingExport(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     tenant_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     product_id: Mapped[str] = mapped_column(String(36), ForeignKey("product_drafts.id", ondelete="CASCADE"), nullable=False, index=True)
-    export_format: Mapped[str] = mapped_column(String(20), nullable=False)  # csv / json
+    # csv_file | shopify | amazon_sp_api | tiktok_shop | ebay
+    channel: Mapped[str] = mapped_column(String(40), default="csv_file", nullable=False)
+    export_format: Mapped[str] = mapped_column(String(20), nullable=False)  # csv / json / api
     target_platform: Mapped[str] = mapped_column(String(40), nullable=False)
-    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    # Empty for API channels: the artifact is the marketplace record, not a local file.
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    # exported_file_only | not_configured | delivered | rejected | failed
     delivery_status: Mapped[str] = mapped_column(String(40), default="exported_file_only", nullable=False)
+    external_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Outbound request as actually built (credentials stripped before persisting).
+    request_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    response_excerpt: Mapped[str] = mapped_column(String(2000), default="", nullable=False)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

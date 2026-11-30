@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_roles
 from app.models.knowledge import KnowledgeBase, KnowledgeChunk, KnowledgeDocument
-from app.services.rag_service import ingest_document, retrieve_knowledge
+from app.services.rag_service import ingest_document, reindex_document, retrieve_knowledge
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -157,15 +157,34 @@ async def search_knowledge(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    hits = await retrieve_knowledge(
+    hits, meta = await retrieve_knowledge(
         db,
         tenant_id=user.tenant_id,
         query=body.query,
         kb_id=body.kb_id,
         doc_category=body.doc_category,
         top_k=body.top_k,
+        with_meta=True,
     )
-    return {"query": body.query, "hit_count": len(hits), "hits": hits}
+    # retrieval_meta exposes whether dense retrieval actually ran. Without it, a silent
+    # fallback to lexical-only search looks identical to a healthy semantic search.
+    return {"query": body.query, "hit_count": len(hits), "hits": hits, "retrieval_meta": meta}
+
+
+@router.post("/documents/{doc_id}/reindex")
+async def reindex_document_chunks(
+    doc_id: str,
+    user: CurrentUser = Depends(require_roles("admin", "operator")),
+    db: Session = Depends(get_db),
+):
+    """Recompute chunk embeddings (e.g. after the embedding provider recovered)."""
+    try:
+        result = await reindex_document(db, tenant_id=user.tenant_id, document_id=doc_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - provider failure must surface verbatim
+        raise HTTPException(status_code=502, detail=f"重索引失败（嵌入服务异常）：{exc}") from exc
+    return result
 
 
 @router.delete("/documents/{doc_id}")

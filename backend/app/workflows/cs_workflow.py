@@ -1,5 +1,6 @@
 """Workflow B: Smart Customer Service using LangGraph StateGraph + RAG + Deterministic Order Tools."""
 
+import json
 import re
 import time
 from typing import Any, TypedDict
@@ -14,10 +15,60 @@ from app.models.observability import AuditLog
 from app.models.support import CustomerMessage, CustomerSession, SupportTicket
 from app.models.workflow import WorkflowRun
 from app.services.approval_service import create_approval_task
+from app.services.grounding_service import assess_grounding
+from app.services.support_delivery_service import deliver_reply
 from app.skills.executor import skill_executor
 from app.workflows.base import create_or_get_workflow_run, event_broker, execute_workflow_node
 
 _ORDER_NO_RE = re.compile(r"\b(CB-ORD-\d{3,10}|ORD-\d{3,10})\b", re.I)
+_HISTORY_LIMIT = 6
+
+
+def _load_history(db: Session, *, session_id: str, exclude_run_id: str, limit: int = _HISTORY_LIMIT) -> list[dict[str, Any]]:
+    """Recent turns for multi-turn grounding (PII-masked, current turn excluded)."""
+    rows = db.scalars(
+        select(CustomerMessage)
+        .where(
+            CustomerMessage.session_id == session_id,
+            (CustomerMessage.workflow_run_id.is_(None)) | (CustomerMessage.workflow_run_id != exclude_run_id),
+        )
+        .order_by(CustomerMessage.created_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {"sender": m.sender, "content": mask_pii(m.content)[:600]}
+        for m in reversed(rows)
+    ]
+
+
+def _verify_citations(
+    raw_cited: list[Any] | None, kb_hits: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[str], str]:
+    """Keep only citation tags that correspond to a chunk retrieved in this turn.
+
+    The model can emit `[source:Some Policy#chunk-9]` for a document it never saw. Storing
+    that as a citation would launder a hallucination into an auditable-looking source, so
+    invented tags are dropped and returned separately for the UI and the audit trail.
+    """
+    by_tag = {h["citation_tag"]: h for h in kb_hits}
+    raw = [t for t in (raw_cited or []) if isinstance(t, str)]
+    verified = [t for t in raw if t in by_tag]
+    unverified = [t for t in raw if t not in by_tag]
+
+    if verified and not unverified:
+        mode = "llm_cited"
+    elif unverified:
+        mode = "partially_unverified"
+    elif kb_hits:
+        mode = "auto_top_k"
+        verified = [h["citation_tag"] for h in kb_hits[:2]]
+    else:
+        mode = "none"
+
+    cited_hits = [by_tag[t] for t in verified if t in by_tag]
+    if not cited_hits:
+        cited_hits = kb_hits[:2]
+    return cited_hits, unverified, mode
 
 
 class CSWorkflowState(TypedDict, total=False):
@@ -38,6 +89,8 @@ class CSWorkflowState(TypedDict, total=False):
     ai_message_id: str
     ticket_id: str | None
     approval_id: str | None
+    requires_human_handoff: bool
+    delivery: dict[str, Any]
 
 
 async def run_customer_service_workflow(
@@ -242,12 +295,16 @@ async def run_customer_service_workflow(
         intent = state["intent_result"]
         kb_hits = state.get("knowledge_hits", [])
         tool_results = state.get("tool_results", [])
+        history = _load_history(db, session_id=session.id, exclude_run_id=run.id)
         payload = {
             "customer_message": state["customer_message"],
             "target_language": intent.get("language", "en"),
             "intent": intent.get("intent", "general_faq"),
             "knowledge_hits": kb_hits,
             "tool_results": tool_results,
+            # Multi-turn grounding: a bare follow-up ("and for Germany?") is unanswerable
+            # without the previous turns.
+            "history": history,
         }
 
         async def _op():
@@ -268,7 +325,12 @@ async def run_customer_service_workflow(
             run,
             step_order=5,
             node_name="generate_grounded_reply",
-            input_json={"intent": payload["intent"], "hit_count": len(kb_hits), "tool_count": len(tool_results)},
+            input_json={
+                "intent": payload["intent"],
+                "hit_count": len(kb_hits),
+                "tool_count": len(tool_results),
+                "history_turns": len(history),
+            },
             coro_fn=_op,
             timeout_s=50.0,
         )
@@ -283,6 +345,39 @@ async def run_customer_service_workflow(
 
         async def _op():
             reasons: list[str] = []
+
+            # --- Citation integrity first: tags the model invented must not become sources ---
+            cited_hits, unverified, citation_mode = _verify_citations(reply.get("cited_sources"), kb_hits)
+            cited = [h["citation_tag"] for h in cited_hits]
+            if unverified:
+                reasons.append(
+                    f"{len(unverified)} citation tag(s) not present in retrieved chunks were discarded"
+                )
+
+            # --- Grounding: a real citation does not prove the claim it is attached to ---
+            # Order numbers / ETAs legitimately come from the deterministic tools, not from
+            # the knowledge base, so tool output counts as evidence too.
+            tool_evidence = [
+                json.dumps(t, ensure_ascii=False, default=str) for t in tool_results
+            ]
+            grounding = assess_grounding(
+                reply["reply_text"],
+                [h.get("content", "") for h in cited_hits],
+                evidence_texts=tool_evidence,
+            )
+            if grounding["unsupported_fact_count"] > 0:
+                reasons.append(
+                    f"Reply states {grounding['unsupported_fact_count']} fact(s) not found in the cited chunks "
+                    f"(grounding {grounding['grounding_score']})"
+                )
+            elif (
+                grounding["grounding_score"] is not None
+                and grounding["grounding_score"] < settings.cs_grounding_threshold
+            ):
+                reasons.append(
+                    f"Grounding {grounding['grounding_score']} below threshold {settings.cs_grounding_threshold}"
+                )
+
             if state.get("injection_flagged"):
                 reasons.append(f"Prompt injection flagged ({', '.join(state.get('injection_rules', []))})")
             if float(reply.get("confidence", 0.0)) < settings.cs_confidence_threshold:
@@ -297,9 +392,6 @@ async def run_customer_service_workflow(
             requires_handoff = bool(reply.get("requires_human_handoff")) or len(reasons) > 0
             handoff_reason = "; ".join(reasons) if reasons else reply.get("handoff_reason", "")
 
-            # Build normalized citations list from retrieved chunks if LLM omitted tags
-            cited = reply.get("cited_sources") or [h["citation_tag"] for h in kb_hits[:2]]
-
             ai_msg = CustomerMessage(
                 tenant_id=tenant_id,
                 session_id=session.id,
@@ -308,12 +400,16 @@ async def run_customer_service_workflow(
                 language=intent.get("language", "en"),
                 intent=intent.get("intent", "general_faq"),
                 confidence=float(reply.get("confidence", 0.0)),
-                citations_json=kb_hits,
+                citations_json=cited_hits,
                 tool_results_json=tool_results,
                 requires_human_handoff=requires_handoff,
                 handoff_reason=handoff_reason,
                 prompt_injection_flagged=bool(state.get("injection_flagged")),
                 workflow_run_id=run.id,
+                delivery_status="draft",
+                citation_mode=citation_mode,
+                unverified_citations=unverified,
+                grounding_json=grounding,
             )
             db.add(ai_msg)
             db.flush()
@@ -355,6 +451,7 @@ async def run_customer_service_workflow(
                         "customer_message": mask_pii(state["customer_message"]),
                         "ai_draft_reply": reply["reply_text"],
                         "cited_sources": cited,
+                        "unverified_citations": unverified,
                     },
                     requested_by=actor_id,
                 )
@@ -365,6 +462,9 @@ async def run_customer_service_workflow(
                 "ai_message_id": ai_msg.id,
                 "reply_text": reply["reply_text"],
                 "cited_sources": cited,
+                "citation_mode": citation_mode,
+                "unverified_citations": unverified,
+                "grounding": grounding,
                 "confidence": ai_msg.confidence,
                 "requires_human_handoff": requires_handoff,
                 "handoff_reason": handoff_reason,
@@ -375,18 +475,62 @@ async def run_customer_service_workflow(
         res = await execute_workflow_node(
             db, run, step_order=6, node_name="confidence_and_risk_gate", input_json={}, coro_fn=_op
         )
-        run.status = "waiting_approval" if res["approval_id"] else "completed"
-        run.current_node = "completed" if not res["approval_id"] else "human_review_handoff"
-        run.duration_ms = int((time.perf_counter() - t_start) * 1000)
         run.output_payload = res
+        if res["approval_id"]:
+            run.status = "waiting_approval"
+            run.current_node = "human_review_handoff"
+            run.duration_ms = int((time.perf_counter() - t_start) * 1000)
+            db.commit()
+            for sk in (run.id, trace_id):
+                event_broker.publish(
+                    sk, "workflow_paused_for_approval", {"workflow_run_id": run.id, **res}
+                )
+            return {
+                "ai_message_id": res["ai_message_id"],
+                "ticket_id": res["ticket_id"],
+                "approval_id": res["approval_id"],
+                "requires_human_handoff": True,
+            }
+
+        # Low-risk, sufficient-confidence reply: nothing else will ever send it, so deliver
+        # here. Completion is published by node_deliver, after the delivery outcome is known.
+        db.commit()
+        return {
+            "ai_message_id": res["ai_message_id"],
+            "ticket_id": None,
+            "approval_id": None,
+            "requires_human_handoff": False,
+        }
+
+    async def node_deliver(state: CSWorkflowState) -> dict[str, Any]:
+        """Deliver the auto-approved reply and record the truthful delivery outcome."""
+
+        async def _op():
+            msg = db.get(CustomerMessage, state["ai_message_id"])
+            if msg is None:
+                raise ValueError("AI draft message disappeared before delivery")
+            return deliver_reply(
+                db,
+                tenant_id=tenant_id,
+                message=msg,
+                session=session,
+                actor_id=actor_id,
+            )
+
+        res = await execute_workflow_node(
+            db, run, step_order=7, node_name="deliver_customer_reply", input_json={}, coro_fn=_op
+        )
+        run.status = "completed"
+        run.current_node = "completed"
+        run.duration_ms = int((time.perf_counter() - t_start) * 1000)
+        run.output_payload = {**(run.output_payload or {}), "delivery": res}
         db.commit()
         for sk in (run.id, trace_id):
             event_broker.publish(sk, "workflow_completed", {"workflow_run_id": run.id, **res})
-        return {
-            "ai_message_id": res["ai_message_id"],
-            "ticket_id": res["ticket_id"],
-            "approval_id": res["approval_id"],
-        }
+        return {"delivery": res}
+
+    def route_after_risk_gate(state: CSWorkflowState) -> str:
+        return "deliver" if not state.get("requires_human_handoff") else "await_approval"
 
     graph_builder.add_node("security_scan", node_security_and_ingest)
     graph_builder.add_node("classify", node_classify_intent)
@@ -394,6 +538,7 @@ async def run_customer_service_workflow(
     graph_builder.add_node("lookup_tools", node_lookup_tools)
     graph_builder.add_node("generate_reply", node_generate_reply)
     graph_builder.add_node("risk_gate", node_confidence_and_guardrail)
+    graph_builder.add_node("deliver", node_deliver)
 
     graph_builder.add_edge(START, "security_scan")
     graph_builder.add_edge("security_scan", "classify")
@@ -405,22 +550,37 @@ async def run_customer_service_workflow(
     )
     graph_builder.add_edge("lookup_tools", "generate_reply")
     graph_builder.add_edge("generate_reply", "risk_gate")
-    graph_builder.add_edge("risk_gate", END)
+    # Handoff path stops here and waits for the approval endpoint; the low-risk path is
+    # delivered immediately so a draft can never be silently stranded.
+    graph_builder.add_conditional_edges(
+        "risk_gate",
+        route_after_risk_gate,
+        {"deliver": "deliver", "await_approval": END},
+    )
+    graph_builder.add_edge("deliver", END)
 
     compiled = graph_builder.compile()
-    await compiled.ainvoke(
-        {
-            "tenant_id": tenant_id,
-            "shop_id": session.shop_id,
-            "session_id": session.id,
-            "customer_message": customer_message,
-            "known_order_no": session.order_no,
-            "actor_id": actor_id,
-            "workflow_run_id": run.id,
-            "trace_id": trace_id,
-            "tool_results": [],
-        }
-    )
+    try:
+        await compiled.ainvoke(
+            {
+                "tenant_id": tenant_id,
+                "shop_id": session.shop_id,
+                "session_id": session.id,
+                "customer_message": customer_message,
+                "known_order_no": session.order_no,
+                "actor_id": actor_id,
+                "workflow_run_id": run.id,
+                "trace_id": trace_id,
+                "tool_results": [],
+            }
+        )
+    except Exception as exc:
+        # Same defence as the listing workflow: an exception escaping outside
+        # execute_workflow_node would otherwise leave the run stuck in "running".
+        run.status = "failed"
+        run.error_message = run.error_message or f"Customer service workflow aborted: {exc}"
+        db.commit()
+        raise
 
     db.refresh(run)
     return run

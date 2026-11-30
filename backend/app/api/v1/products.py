@@ -14,6 +14,8 @@ from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_roles
 from app.models.product import ListingExport, ProductDraft, ProductLocalization
 from app.models.tenant import Shop
+from app.services.integration_probe import probe_all, probe_channel
+from app.services.listing_publish_service import channel_status, list_exports, publish_listing
 from app.services.product_service import export_approved_product, validate_product_record
 from app.workflows.listing_workflow import run_product_listing_workflow
 
@@ -43,6 +45,36 @@ class ImportProductsRequest(BaseModel):
 
 class ExportRequest(BaseModel):
     export_format: str = "csv"
+
+
+class PublishRequest(BaseModel):
+    channel: str = "csv_file"
+    dry_run: bool = False
+    force: bool = False
+
+
+@router.get("/publish/channels")
+def get_publish_channels(user: CurrentUser = Depends(get_current_user)):
+    """Which publish channels have credentials right now (missing ones are stated, not hidden)."""
+    return channel_status()
+
+
+@router.get("/publish/channels/health")
+def get_channels_health(
+    user: CurrentUser = Depends(require_roles("admin", "operator")),
+    timeout: float = 0.0,
+):
+    """Probe every channel with one read-only GET. Unconfigured channels are never contacted."""
+    return probe_all(timeout=timeout or None)
+
+
+@router.post("/publish/channels/{channel}/test")
+def test_publish_channel(
+    channel: str,
+    user: CurrentUser = Depends(require_roles("admin", "operator")),
+):
+    """Verify one channel's credentials against the real platform endpoint."""
+    return probe_channel(channel)
 
 
 @router.get("")
@@ -274,6 +306,39 @@ def export_product(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{product_id}/publish")
+def publish_product(
+    product_id: str,
+    body: PublishRequest,
+    user: CurrentUser = Depends(require_roles("admin", "reviewer", "operator")),
+    db: Session = Depends(get_db),
+):
+    """Push an approved listing to a real channel, or record precisely why it could not."""
+    try:
+        return publish_listing(
+            db,
+            tenant_id=user.tenant_id,
+            product_id=product_id,
+            channel=body.channel,
+            actor_id=user.user_id,
+            dry_run=body.dry_run,
+            force=body.force,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{product_id}/exports")
+def get_product_exports(
+    product_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return list_exports(db, tenant_id=user.tenant_id, product_id=product_id)
 
 
 @router.get("/exports/{export_id}/download")

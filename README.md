@@ -15,7 +15,25 @@
 
 ## 快速启动
 
-### 方式一：本地开发启动（Windows / Mac / Linux，开箱直连本地 Ollama）
+### 一条命令起全套（推荐）
+
+```powershell
+cd E:\AI—跨境
+.\start.ps1
+```
+
+脚本会：生成 `.env`（若缺）、停掉占用端口的旧进程、启动后端并等 `/health` 真正就绪、启动前端并等 `5173` 就绪，最后打印账号与地址。停止用 `.\start.ps1 -Stop`。
+
+演示前建议再跑一次数据整理（只删历次测试留下的重复审计行，不美化任何业务数据）：
+
+```powershell
+backend\.venv\Scripts\python.exe -X utf8 backend\scripts\demo_reset.py --dry-run   # 先看
+backend\.venv\Scripts\python.exe -X utf8 backend\scripts\demo_reset.py             # 再执行
+```
+
+演示脚本与追问准备见 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)、[docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md)。
+
+### 方式一：手动启动（Windows / Mac / Linux，开箱直连本地 Ollama）
 1. 复制环境变量模板：
    ```bash
    cp .env.example .env
@@ -24,9 +42,11 @@
    ```bash
    cd backend
    uv sync
-   uv run alembic upgrade head
-   uv run uvicorn app.main:app --reload --port 8000
+   uv run alembic upgrade head      # 已验证：空库与有数据的旧库都能升到 head
+   uv run uvicorn app.main:app --port 8000
    ```
+   > 不要加 `--reload`：本项目的配置与工作流改动在 reload 下不一定生效，改完请直接重启进程。
+   > 首次启动会自动写入演示种子数据（`app.seed.bootstrap.ensure_seed_data`）。
 3. 启动前端（Node 20+）：
    ```bash
    cd frontend
@@ -49,3 +69,23 @@ docker compose up --build -d
 cd backend
 uv run pytest -v
 ```
+
+## 接入真实店铺前先跑自检
+
+本项目默认**没有**任何真实店铺凭据，四个平台渠道全部是 `NOT_CONFIGURED`。这不是故障：
+系统不会假装上架成功，每次尝试都会在 `listing_exports` 留下真实的 `delivery_status`。
+
+准备好凭据后（复制 `.env.example` 为 `.env` 并填写），用自检确认到底能不能用：
+
+```bash
+cd backend
+./.venv/Scripts/python.exe scripts/check_integrations.py --offline   # 只看缺哪个变量，不联网
+./.venv/Scripts/python.exe scripts/check_integrations.py             # 每个已配置渠道发一次只读 GET
+```
+
+判定为 `ok` 才代表凭据真的可用；`unauthorized` / `forbidden` / `not_found` / `unreachable`
+分别是 token 失效、权限不足、域名或版本错、网络不通。
+
+各平台需要哪些凭据、去哪申请、**哪些能力尚未实现**（Amazon 缺 SigV4 签名、TikTok 缺请求签名、
+eBay 缺 offer 发布步骤），见 [docs/INTEGRATION_GUIDE.md](docs/INTEGRATION_GUIDE.md)。
+浏览器里也可以在「商品管理 → 上架渠道」卡片上直接点「测试连接」。

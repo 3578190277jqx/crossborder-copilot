@@ -72,6 +72,13 @@ class DailyReport(Base):
     inventory_alerts_json: Mapped[list] = mapped_column(JSON, default=list)
     ai_summary_markdown: Mapped[str] = mapped_column(Text, default="", nullable=False)
     delivery_channels: Mapped[list] = mapped_column(JSON, default=list)  # Explicit delivery audit log
+    # Numeric-consistency audit of the AI narrative vs the deterministic metrics.
+    consistency_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Webhook dispatch retry state (same philosophy as CS reply delivery).
+    webhook_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    dispatch_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_dispatch_error: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     data_origin: Mapped[str] = mapped_column(String(32), default="simulated", nullable=False)
     workflow_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

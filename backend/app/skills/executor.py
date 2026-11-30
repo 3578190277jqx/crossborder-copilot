@@ -128,13 +128,35 @@ class SkillExecutor:
         }
 
         try:
+            run_status = "success"
             if mode == "deterministic":
                 output = await self._run_deterministic(skill, input_payload, context)
             elif mode == "llm":
                 output = await self._run_llm(skill, db, tenant_id, actor_id, trace_id, input_payload, deterministic_data=None)
             elif mode == "hybrid":
                 det_out = await self._run_deterministic(skill, input_payload, context)
-                output = await self._run_llm(skill, db, tenant_id, actor_id, trace_id, input_payload, deterministic_data=det_out)
+                try:
+                    output = await self._run_llm(
+                        skill, db, tenant_id, actor_id, trace_id, input_payload, deterministic_data=det_out
+                    )
+                except Exception as exc:
+                    # `exception_rules.on_failure="fallback"` was declared in manifests but never
+                    # implemented: a failed LLM call aborted the whole workflow. Fall back to the
+                    # deterministic data with an explicit degraded marker - never placeholder prose.
+                    rules = skill.manifest.get("exception_rules") or {}
+                    if str(rules.get("on_failure", "")) != "fallback":
+                        raise
+                    run_status = "degraded"
+                    output = {
+                        **det_out,
+                        "executive_summary": (
+                            f"AI 经营分析不可用（{type(exc).__name__}: {str(exc)[:200]}）。"
+                            "本节缺失 AI 归因与建议；第 1 节指标均为确定性核算结果，可直接使用。"
+                        ),
+                        "key_findings": [],
+                        "action_recommendations": [],
+                        "degraded": True,
+                    }
             else:
                 raise ValueError(f"Unsupported execution_mode '{mode}' in skill '{skill_id}'")
 
@@ -146,7 +168,7 @@ class SkillExecutor:
                 skill=skill,
                 agent_name=agent_name,
                 trace_id=trace_id,
-                status="success",
+                status=run_status,
                 input_payload=input_payload,
                 output_payload=output,
                 error_message="",

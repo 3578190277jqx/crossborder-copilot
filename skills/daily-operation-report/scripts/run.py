@@ -1,4 +1,9 @@
-"""Deterministic bundle builder for daily operation report skill."""
+"""Deterministic bundle builder for daily operation report skill.
+
+Only returns system-computed data. The narrative fields (executive_summary / key_findings /
+action_recommendations) are the LLM's job - this script must NOT invent placeholder prose,
+because a template string would then masquerade as AI analysis in the finished report.
+"""
 
 from datetime import date
 from typing import Any
@@ -16,9 +21,4 @@ def run(payload: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
         target_date=rep_date,
         base_currency=payload.get("base_currency", "USD"),
     )
-    return {
-        "deterministic_metrics": bundle,
-        "executive_summary": "Deterministic KPI snapshot computed.",
-        "key_findings": [],
-        "action_recommendations": [],
-    }
+    return {"deterministic_metrics": bundle}

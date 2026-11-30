@@ -44,6 +44,10 @@ class UnconfiguredPlatformAdapter:
     def export_listing(self, tenant_id: str, product_payload: dict[str, Any], export_format: str = "csv") -> dict[str, Any]:
         return self._raise_unconfigured("export_listing")
 
+    def send_customer_message(self, tenant_id: str, session_ref: str, text: str) -> dict[str, Any]:
+        """Push an approved reply into a real marketplace inbox. Blocked until OAuth exists."""
+        return self._raise_unconfigured("send_customer_message")
+
 
 def get_reserved_adapters() -> list[UnconfiguredPlatformAdapter]:
     return [

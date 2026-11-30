@@ -1,0 +1,390 @@
+"""Tests for marketplace publish: request mapping, credential honesty, and audit trail.
+
+The point of these tests is that no code path can report "published" without a marketplace
+response, and that a missing credential is recorded as `not_configured` rather than swallowed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.models.product import ListingExport, ProductDraft, ProductLocalization
+from app.models.tenant import Shop, Tenant
+from app.services import listing_publish_service as pub
+from app.services.listing_mapper import build_publish_request
+
+# ------------------------------------------------------------------ fixtures
+
+
+@pytest.fixture()
+def seeded(db_session):
+    from app.seed.bootstrap import ensure_seed_data
+
+    asyncio.run(ensure_seed_data(db_session))
+    tenant = db_session.scalar(select(Tenant))
+    shop = db_session.scalar(select(Shop).where(Shop.tenant_id == tenant.id))
+    return db_session, tenant, shop
+
+
+@pytest.fixture()
+def approved_product(seeded):
+    db, tenant, shop = seeded
+    p = ProductDraft(
+        tenant_id=tenant.id,
+        shop_id=shop.id,
+        sku="CB-TEST-9001",
+        source_title="Portable Espresso Maker for Travel",
+        source_description="Compact espresso maker.",
+        category="Kitchen",
+        brand="AeroBrew",
+        cost_amount=26.5,
+        base_price=89.99,
+        currency="USD",
+        weight_kg=0.8,
+        stock_qty=40,
+        target_platform="shopify",
+        status="approved",
+        compliance_status="pass",
+    )
+    db.add(p)
+    db.flush()
+    db.add(
+        ProductLocalization(
+            tenant_id=tenant.id,
+            product_id=p.id,
+            language="en",
+            generated_title="AeroBrew Portable Espresso Maker - Travel Coffee Press",
+            bullet_points=["Brews in 90 seconds", "Fits in a backpack", "No electricity needed"],
+            generated_description="Compact espresso maker for travel.",
+            seo_keywords=["espresso", "travel coffee", "portable"],
+        )
+    )
+    db.commit()
+    db.refresh(p)
+    return db, tenant, shop, p
+
+
+def _payload(product: ProductDraft) -> tuple[dict, dict]:
+    return (
+        {
+            "sku": product.sku,
+            "brand": product.brand,
+            "category": product.category,
+            "base_price": product.base_price,
+            "currency": product.currency,
+            "weight_kg": product.weight_kg,
+            "stock_qty": product.stock_qty,
+            "target_platform": product.target_platform,
+            "source_title": product.source_title,
+        },
+        {
+            "language": "en",
+            "generated_title": "AeroBrew Portable Espresso Maker - Travel Coffee Press",
+            "bullet_points": ["Brews in 90 seconds", "Fits in a backpack"],
+            "generated_description": "Compact espresso maker for travel.",
+            "seo_keywords": ["espresso", "travel"],
+        },
+    )
+
+
+# ------------------------------------------------------------------ mapper
+
+
+def test_shopify_request_shape(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    req, errors = build_publish_request(
+        "shopify",
+        payload=payload,
+        loc=loc,
+        options={"shop_domain": "acme.myshopify.com", "access_token": "shpat_x", "api_version": "2024-10"},
+    )
+    assert errors == []
+    assert req.method == "POST"
+    assert req.url == "https://acme.myshopify.com/admin/api/2024-10/products.json"
+    assert req.body["product"]["status"] == "draft"  # never auto-publish
+    assert req.body["product"]["variants"][0]["sku"] == p.sku
+    assert req.body["product"]["variants"][0]["price"] == "89.99"
+    assert req.headers["X-Shopify-Access-Token"] == "shpat_x"
+
+
+def test_amazon_request_shape(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    req, errors = build_publish_request(
+        "amazon_sp_api",
+        payload=payload,
+        loc=loc,
+        options={
+            "access_token": "Atza_x",
+            "seller_id": "A1SELLER",
+            "marketplace_id": "ATVPDKIKX0DER",
+            "endpoint": "https://sellingpartnerapi-na.amazon.com",
+            "product_type": "PRODUCT",
+        },
+    )
+    assert errors == []
+    assert req.url.endswith("/listings/2021-08-01/items/A1SELLER/CB-TEST-9001?marketplaceIds=ATVPDKIKX0DER")
+    attrs = req.body["attributes"]
+    assert attrs["item_name"][0]["value"].startswith("AeroBrew")
+    assert len(attrs["bullet_point"]) == 2
+    assert attrs["list_price"][0] == {"currency": "USD", "value": 89.99, "marketplace_id": "ATVPDKIKX0DER"}
+
+
+def test_mapper_rejects_zero_price(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    payload["base_price"] = 0
+    req, errors = build_publish_request("shopify", payload=payload, loc=loc, options={"shop_domain": "x", "access_token": "y"})
+    assert req is None
+    assert any("售价必须大于 0" in e for e in errors)
+
+
+def test_mapper_rejects_title_over_ebay_limit(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    loc = {**loc, "generated_title": "A" * 81}
+    req, errors = build_publish_request("ebay", payload=payload, loc=loc, options={"access_token": "t"})
+    assert req is None
+    assert any("上限 80" in e for e in errors)
+
+
+def test_mapper_rejects_missing_sku(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    payload["sku"] = ""
+    req, errors = build_publish_request("tiktok_shop", payload=payload, loc=loc, options={"access_token": "t"})
+    assert req is None
+    assert any("sku 为空" in e for e in errors)
+
+
+def test_mapper_rejects_unknown_channel(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _payload(p)
+    req, errors = build_publish_request("temu", payload=payload, loc=loc, options={})
+    assert req is None
+    assert "未知发布渠道" in errors[0]
+
+
+# ------------------------------------------------------------------ publish
+
+
+def test_publish_requires_human_approval(seeded):
+    db, tenant, shop = seeded
+    p = ProductDraft(
+        tenant_id=tenant.id,
+        shop_id=shop.id,
+        sku="CB-TEST-9002",
+        source_title="Unapproved",
+        base_price=10.0,
+        status="imported",
+    )
+    db.add(p)
+    db.commit()
+
+    with pytest.raises(PermissionError):
+        pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="csv_file", actor_id="tester")
+
+
+def test_missing_credentials_recorded_as_not_configured(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "")
+
+    sent: list[str] = []
+    monkeypatch.setattr(httpx, "request", lambda *a, **k: sent.append("called") or None)  # type: ignore[arg-type]
+
+    result = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+
+    assert sent == [], "must not send anything when credentials are missing"
+    assert result["publish"]["delivery_status"] == pub.NOT_CONFIGURED
+    assert "shop_domain" in result["publish"]["error_message"]
+    assert result["publish"]["http_status"] is None
+    assert p.status == "approved", "a failed publish must not mark the product as published"
+
+
+def test_csv_file_channel_writes_real_file(approved_product):
+    db, tenant, _, p = approved_product
+    result = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="csv_file", actor_id="tester")
+    rec = result["publish"]
+    assert rec["delivery_status"] == pub.EXPORTED_FILE_ONLY
+    assert rec["channel"] == "csv_file"
+    assert rec["request"] == {}
+    from pathlib import Path
+
+    # download_url is only emitted when a file really exists
+    assert rec["download_url"]
+    exp = db.get(ListingExport, rec["id"])
+    assert Path(exp.file_path).exists()
+
+
+def test_successful_publish_records_external_id(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+
+    def fake_request(method, url, headers=None, json=None, timeout=None):  # noqa: A002
+        assert headers["X-Shopify-Access-Token"] == "shpat_secret"
+        return httpx.Response(201, json={"product": {"id": 8123456}}, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", fake_request)
+
+    result = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+    rec = result["publish"]
+
+    assert rec["delivery_status"] == pub.DELIVERED
+    assert rec["http_status"] == 201
+    assert rec["external_id"] == "8123456"
+    assert p.status == "exported"
+    # The token must never be persisted in the audit payload.
+    assert rec["request"]["headers"]["X-Shopify-Access-Token"] == "***"
+    assert "shpat_secret" not in str(rec["request"])
+
+
+def test_platform_error_is_recorded_verbatim(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+
+    monkeypatch.setattr(
+        httpx,
+        "request",
+        lambda method, url, **k: httpx.Response(
+            422,
+            json={"errors": {"title": ["is too long (maximum is 255 characters)"]}},
+            request=httpx.Request(method, url),
+        ),
+    )
+
+    result = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+    rec = result["publish"]
+    assert rec["delivery_status"] == pub.FAILED
+    assert rec["http_status"] == 422
+    assert "maximum is 255" in rec["error_message"]
+    assert p.status == "approved"
+
+
+def test_network_error_is_recorded(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+
+    def boom(*a, **k):
+        raise httpx.ConnectTimeout("connection timed out")
+
+    monkeypatch.setattr(httpx, "request", boom)
+
+    result = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+    assert result["publish"]["delivery_status"] == pub.FAILED
+    assert "ConnectTimeout" in result["publish"]["error_message"]
+
+
+def test_republish_is_skipped_without_force(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+
+    calls: list[int] = []
+
+    def fake_request(method, url, **k):
+        calls.append(1)
+        return httpx.Response(201, json={"product": {"id": 111}}, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", fake_request)
+
+    first = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+    second = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+
+    assert first["skipped"] is False
+    assert second["skipped"] is True
+    assert len(calls) == 1, "a successful publish must not be re-sent without force=true"
+    assert "已通过 shopify 成功上架" in second["reason"]
+
+    third = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester", force=True
+    )
+    assert third["skipped"] is False
+    assert len(calls) == 2
+
+
+def test_dry_run_sends_nothing_and_writes_no_row(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+    monkeypatch.setattr(httpx, "request", lambda *a, **k: pytest.fail("dry_run must not send"))
+
+    before = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester", dry_run=True
+    )
+    after = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+
+    assert result["reason"] == "dry_run"
+    assert result["preview"]["url"].endswith("/products.json")
+    assert result["preview"]["headers"]["X-Shopify-Access-Token"] == "***"
+    assert before == after
+
+
+def test_dry_run_on_unconfigured_channel_writes_nothing(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "")
+    monkeypatch.setattr(httpx, "request", lambda *a, **k: pytest.fail("dry_run must not send"))
+
+    before = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester", dry_run=True
+    )
+    after = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+
+    assert result["publish"] is None
+    assert result["reason"] == "not_configured"
+    assert "shop_domain" in result["preview"]["missing"]
+    assert before == after, "a dry run must never write an audit row"
+
+
+def test_dry_run_on_invalid_payload_writes_nothing(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    monkeypatch.setattr(get_settings(), "ebay_access_token", "token")
+    p.base_price = 0.0
+    db.commit()
+
+    before = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="ebay", actor_id="tester", dry_run=True
+    )
+    after = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+
+    assert result["reason"] == "rejected"
+    assert any("售价" in e for e in result["preview"]["errors"])
+    assert before == after
+
+
+def test_dry_run_on_csv_channel_writes_nothing(approved_product):
+    # Regression: the csv_file branch used to ignore dry_run and really wrote a file +
+    # audit row, so "预览请求" silently published. Every channel must honour dry_run.
+    db, tenant, _, p = approved_product
+    before = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="csv_file", actor_id="tester", dry_run=True
+    )
+    after = len(db.scalars(select(ListingExport).where(ListingExport.product_id == p.id)).all())
+
+    assert result["publish"] is None
+    assert result["reason"] == "dry_run"
+    assert result["preview"]["channel"] == "csv_file"
+    assert before == after, "csv dry run must not write an audit row"
+
+
+def test_channel_status_never_claims_configured_without_credentials():
+    statuses = {c["channel"]: c for c in pub.channel_status()}
+    assert statuses["csv_file"]["configured"] is True
+    for ch in ("shopify", "amazon_sp_api", "tiktok_shop", "ebay"):
+        assert set(statuses[ch]) >= {"channel", "label", "configured", "missing", "note"}
+        if not statuses[ch]["configured"]:
+            assert statuses[ch]["missing"], f"{ch} reports unconfigured but names no missing credential"

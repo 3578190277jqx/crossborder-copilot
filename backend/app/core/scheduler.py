@@ -11,6 +11,8 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.tenant import Shop, Tenant
+from app.services.report_service import process_due_report_dispatches
+from app.services.support_delivery_service import process_due_retries
 from app.workflows.daily_report_workflow import run_daily_report_workflow
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,22 @@ class ReportSchedulerManager:
         if self._started:
             return
         self._register_job(self.cron_expr)
+        # Customer-reply delivery retries: blocked replies are retried with exponential
+        # backoff, so a channel coming online drains the queue without human action.
+        self.scheduler.add_job(
+            self._process_delivery_retries,
+            trigger="interval",
+            seconds=get_settings().cs_delivery_retry_interval_seconds,
+            id="cs_delivery_retry_job",
+            replace_existing=True,
+        )
+        self.scheduler.add_job(
+            self._process_report_dispatches,
+            trigger="interval",
+            seconds=get_settings().cs_delivery_retry_interval_seconds,
+            id="report_dispatch_retry_job",
+            replace_existing=True,
+        )
         self.scheduler.start()
         self._started = True
 
@@ -64,12 +82,66 @@ class ReportSchedulerManager:
 
     def get_status(self) -> dict[str, Any]:
         job = self.scheduler.get_job("daily_operation_report_job") if self._started else None
+        retry_job = self.scheduler.get_job("cs_delivery_retry_job") if self._started else None
         return {
             "job_id": "daily_operation_report_job",
             "cron_expression": self.cron_expr,
             "enabled": self.enabled,
             "next_run_time": job.next_run_time.isoformat() if job and job.next_run_time else None,
+            "delivery_retry_job": {
+                "job_id": "cs_delivery_retry_job",
+                "interval_seconds": get_settings().cs_delivery_retry_interval_seconds,
+                "next_run_time": (
+                    retry_job.next_run_time.isoformat() if retry_job and retry_job.next_run_time else None
+                ),
+            },
+            "report_dispatch_retry_job": {
+                "job_id": "report_dispatch_retry_job",
+                "interval_seconds": get_settings().cs_delivery_retry_interval_seconds,
+                "next_run_time": (
+                    (self.scheduler.get_job("report_dispatch_retry_job").next_run_time.isoformat())
+                    if self._started and self.scheduler.get_job("report_dispatch_retry_job")
+                    and self.scheduler.get_job("report_dispatch_retry_job").next_run_time
+                    else None
+                ),
+            },
         }
+
+    def _process_report_dispatches(self) -> None:
+        """Drain due daily-report webhook re-dispatches."""
+        db = SessionLocal()
+        try:
+            stats = process_due_report_dispatches(db, limit=100)
+            if stats["due"]:
+                logger.info(
+                    "Report dispatch retries: due=%s delivered=%s failed=%s abandoned=%s",
+                    stats["due"],
+                    stats["delivered"],
+                    stats["still_failed"],
+                    stats["abandoned"],
+                )
+        except Exception as exc:  # noqa: BLE001 - a scheduler tick must never kill the loop
+            logger.exception("Report dispatch retry tick failed: %s", exc)
+        finally:
+            db.close()
+
+    def _process_delivery_retries(self) -> None:
+        """Drain due customer-reply retries for every tenant."""
+        db = SessionLocal()
+        try:
+            stats = process_due_retries(db, limit=100)
+            if stats["due"]:
+                logger.info(
+                    "CS delivery retries: due=%s sent=%s blocked=%s abandoned=%s",
+                    stats["due"],
+                    stats["sent"],
+                    stats["still_blocked"],
+                    stats["abandoned"],
+                )
+        except Exception as exc:  # noqa: BLE001 - a scheduler tick must never kill the loop
+            logger.exception("CS delivery retry tick failed: %s", exc)
+        finally:
+            db.close()
 
     async def _run_scheduled_reports(self) -> None:
         if not self.enabled:

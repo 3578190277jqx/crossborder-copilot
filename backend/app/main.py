@@ -1,9 +1,11 @@
 """FastAPI application entrypoint."""
 
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1 import (
     adapters,
@@ -57,6 +59,36 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+logger = logging.getLogger("app.errors")
+
+
+@app.exception_handler(RuntimeError)
+async def workflow_runtime_error_handler(request: Request, exc: RuntimeError) -> JSONResponse:
+    """Workflow / LLM gateway failures must reach clients as actionable JSON, never a bare 500."""
+    logger.warning("workflow runtime error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=502,
+        content={
+            "detail": f"执行失败（外部模型或工作流节点异常）：{exc}",
+            "error_type": "runtime_error",
+            "path": request.url.path,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": f"服务端错误：{type(exc).__name__}: {exc}",
+            "error_type": "unhandled",
+            "path": request.url.path,
+        },
+    )
+
 
 API_PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=API_PREFIX)

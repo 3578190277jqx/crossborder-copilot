@@ -9,6 +9,12 @@ from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_roles
 from app.models.support import CustomerMessage, CustomerSession, SupportTicket
 from app.models.tenant import Shop
+from app.services.support_delivery_service import (
+    deliver_reply,
+    delivery_queue,
+    latest_draft,
+    process_due_retries,
+)
 from app.workflows.cs_workflow import run_customer_service_workflow
 
 router = APIRouter(prefix="/support", tags=["support"])
@@ -119,6 +125,19 @@ def get_session_detail(session_id: str, user: CurrentUser = Depends(get_current_
                 "handoff_reason": m.handoff_reason,
                 "prompt_injection_flagged": m.prompt_injection_flagged,
                 "workflow_run_id": m.workflow_run_id,
+                # Delivery truth: an AI draft is not a customer-visible reply until this says
+                # `sent`. `not_configured` / `in_workbench_only` mean the customer has not
+                # received anything, and the UI must say so.
+                "delivery_status": m.delivery_status,
+                "delivery_channel": m.delivery_channel,
+                "delivery_note": m.delivery_note,
+                "delivered_at": m.delivered_at.isoformat() if m.delivered_at else None,
+                "delivery_attempts": m.delivery_attempts,
+                "next_retry_at": m.next_retry_at.isoformat() if m.next_retry_at else None,
+                "last_delivery_error": m.last_delivery_error,
+                "citation_mode": m.citation_mode,
+                "unverified_citations": m.unverified_citations,
+                "grounding": m.grounding_json or {},
                 "created_at": m.created_at.isoformat(),
             }
             for m in msgs
@@ -177,12 +196,86 @@ def send_human_reply(
         sender="human_agent",
         content=body.reply_text,
         language=sess.detected_language,
+        delivery_status="draft",
     )
     db.add(msg)
+    db.flush()
+    # A human reply obeys the same delivery reality as an AI reply: without a configured
+    # channel it is stored in the workbench and reported as not delivered.
+    delivery = deliver_reply(
+        db, tenant_id=user.tenant_id, message=msg, session=sess, actor_id=user.user_id
+    )
     if body.resolve_session:
         sess.status = "resolved"
+        db.commit()
+    return {"id": msg.id, "session_status": sess.status, "delivery": delivery}
+
+
+@router.post("/sessions/{session_id}/deliver")
+def deliver_latest_draft(
+    session_id: str,
+    user: CurrentUser = Depends(require_roles("admin", "reviewer", "operator", "cs_agent")),
+    db: Session = Depends(get_db),
+):
+    """Send the newest AI draft of this session (manual retry after the channel is fixed)."""
+    sess = db.scalar(
+        select(CustomerSession).where(CustomerSession.id == session_id, CustomerSession.tenant_id == user.tenant_id)
+    )
+    if sess is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    msg = latest_draft(db, tenant_id=user.tenant_id, session_id=sess.id)
+    if msg is None:
+        raise HTTPException(status_code=404, detail="No AI draft reply in this session")
+    info = deliver_reply(
+        db, tenant_id=user.tenant_id, message=msg, session=sess, actor_id=user.user_id
+    )
+    return info
+
+
+@router.post("/sessions/{session_id}/close")
+def close_session(
+    session_id: str,
+    user: CurrentUser = Depends(require_roles("admin", "reviewer", "operator", "cs_agent")),
+    db: Session = Depends(get_db),
+):
+    sess = db.scalar(
+        select(CustomerSession).where(CustomerSession.id == session_id, CustomerSession.tenant_id == user.tenant_id)
+    )
+    if sess is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    sess.status = "resolved"
+    for ticket in db.scalars(
+        select(SupportTicket).where(
+            SupportTicket.session_id == sess.id,
+            SupportTicket.tenant_id == user.tenant_id,
+            SupportTicket.status == "open",
+        )
+    ).all():
+        ticket.status = "closed"
     db.commit()
-    return {"id": msg.id, "session_status": sess.status}
+    return {"id": sess.id, "status": sess.status}
+
+
+@router.get("/deliveries/queue")
+def list_delivery_queue(
+    limit: int = 100,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Replies still blocked by a missing channel integration (or exhausted retries)."""
+    return delivery_queue(db, tenant_id=user.tenant_id, limit=min(limit, 500))
+
+
+@router.post("/deliveries/process-due")
+def process_due_deliveries(
+    limit: int = 50,
+    user: CurrentUser = Depends(require_roles("admin", "operator")),
+    db: Session = Depends(get_db),
+):
+    """Manually drain the retry queue (the scheduler also runs this every minute)."""
+    return process_due_retries(
+        db, tenant_id=user.tenant_id, limit=min(limit, 200), actor_id=user.user_id
+    )
 
 
 @router.get("/tickets")

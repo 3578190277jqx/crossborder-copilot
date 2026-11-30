@@ -403,36 +403,24 @@ async def ensure_seed_data(db: Session, override_embed_provider: str | None = No
     db.commit()
     db.refresh(kb)
 
-    embed_override = override_embed_provider
     for doc_spec in KB_DOCS:
-        try:
-            await ingest_document(
-                db,
-                tenant_id=tenant.id,
-                kb_id=kb.id,
-                title=doc_spec["title"],
-                filename=doc_spec["file_name"],
-                file_bytes=doc_spec["content"].encode("utf-8"),
-                doc_category=doc_spec["category"],
-                language=doc_spec["language"],
-                data_origin="simulated",
-                override_embed_provider=embed_override,
-            )
-        except Exception:
-            # If Ollama is temporarily offline on a cold machine without daemon, store document with lexical-compatible local fallback only when needed
-            embed_override = "local_ngram"
-            await ingest_document(
-                db,
-                tenant_id=tenant.id,
-                kb_id=kb.id,
-                title=doc_spec["title"],
-                filename=doc_spec["file_name"],
-                file_bytes=doc_spec["content"].encode("utf-8"),
-                doc_category=doc_spec["category"],
-                language=doc_spec["language"],
-                data_origin="simulated",
-                override_embed_provider="local_ngram",
-            )
+        # `fallback_embed_provider` keeps a cold machine bootable (Ollama not yet running)
+        # while marking the document as `degraded_embedding`. The previous code instead
+        # flipped a shared variable to local_ngram, so ONE failure degraded every later
+        # document too - and every one of them still reported status="indexed".
+        await ingest_document(
+            db,
+            tenant_id=tenant.id,
+            kb_id=kb.id,
+            title=doc_spec["title"],
+            filename=doc_spec["file_name"],
+            file_bytes=doc_spec["content"].encode("utf-8"),
+            doc_category=doc_spec["category"],
+            language=doc_spec["language"],
+            data_origin="simulated",
+            override_embed_provider=override_embed_provider,
+            fallback_embed_provider="local_ngram",
+        )
 
     # Seed one simulated customer session
     demo_sess = CustomerSession(
