@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "required": ["optimized_title", "seo_keywords", "title_char_count"],
+  "properties": {
+    "optimized_title": {"type": "string", "minLength": 5},
+    "seo_keywords": {"type": "array", "items": {"type": "string"}},
+    "title_char_count": {"type": "integer", "minimum": 1},
+    "rationale": {"type": "string"}
+  }
+}

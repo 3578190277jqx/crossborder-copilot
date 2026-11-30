@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["customer_message", "target_language", "intent", "knowledge_hits", "tool_results"],
+  "properties": {
+    "customer_message": {"type": "string"},
+    "target_language": {"type": "string"},
+    "intent": {"type": "string"},
+    "knowledge_hits": {"type": "array", "items": {"type": "object"}},
+    "tool_results": {"type": "array", "items": {"type": "object"}}
+  }
+}

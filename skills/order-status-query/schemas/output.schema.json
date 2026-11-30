@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["found", "order_no"],
+  "properties": {
+    "found": {"type": "boolean"},
+    "order_no": {"type": "string"},
+    "status": {"type": "string"},
+    "gross_amount": {"type": "number"},
+    "currency": {"type": "string"},
+    "items": {"type": "array"},
+    "message": {"type": "string"}
+  }
+}

@@ -1,0 +1,8 @@
+[
+  {
+    "name": "check_tenant_inventory",
+    "mode": "deterministic_only",
+    "input": {},
+    "expected_keys": ["total_skus", "alert_count", "alerts"]
+  }
+]

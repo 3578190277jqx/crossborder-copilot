@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["query"],
+  "properties": {
+    "query": {"type": "string", "minLength": 1},
+    "top_k": {"type": "integer", "minimum": 1, "maximum": 10, "default": 4},
+    "doc_category": {"type": "string"}
+  }
+}

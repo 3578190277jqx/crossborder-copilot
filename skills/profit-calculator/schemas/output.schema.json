@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "required": ["currency", "gross_revenue", "net_revenue", "gross_profit", "gross_margin_pct", "refund_rate_pct"],
+  "properties": {
+    "currency": {"type": "string"},
+    "gross_revenue": {"type": "number"},
+    "refund_amount": {"type": "number"},
+    "net_revenue": {"type": "number"},
+    "cogs_amount": {"type": "number"},
+    "platform_fee": {"type": "number"},
+    "shipping_cost": {"type": "number"},
+    "gross_profit": {"type": "number"},
+    "gross_margin_pct": {"type": "number"},
+    "refund_rate_pct": {"type": "number"}
+  }
+}

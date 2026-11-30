@@ -1,0 +1,18 @@
+{
+  "id": "order-anomaly-detection",
+  "name": "异常订单确定性检测",
+  "version": "1.0.0",
+  "category": "order",
+  "description": "Deterministically scan tenant orders for SLA dispatch delays, refunds, and anomaly flags.",
+  "execution_mode": "deterministic",
+  "entry_script": "scripts/run.py",
+  "required_tools": ["commerce_db"],
+  "permission_level": "read",
+  "risk_level": "medium",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "order_agent", "operation_agent"],
+  "timeout_seconds": 15,
+  "exception_rules": {"retries": 0, "on_failure": "fallback"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

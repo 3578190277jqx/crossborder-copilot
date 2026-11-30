@@ -1,0 +1,16 @@
+[
+  {
+    "name": "espresso_maker_title",
+    "mode": "live_llm",
+    "input": {
+      "sku": "CB-ELEC-001",
+      "source_title": "便携式迷你浓缩咖啡机 车载家用USB充电户外露营咖啡壶",
+      "source_description": "20Bar压力萃取，兼容咖啡粉和胶囊，Type-C充电，重量620g",
+      "category": "Kitchen & Travel Appliances",
+      "brand": "AeroBrew",
+      "target_platform": "amazon",
+      "target_language": "en"
+    },
+    "expected_keys": ["optimized_title", "seo_keywords", "title_char_count"]
+  }
+]

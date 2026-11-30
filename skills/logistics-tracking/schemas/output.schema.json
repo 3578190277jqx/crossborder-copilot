@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["found", "order_no"],
+  "properties": {
+    "found": {"type": "boolean"},
+    "order_no": {"type": "string"},
+    "carrier": {"type": "string"},
+    "tracking_no": {"type": "string"},
+    "current_status": {"type": "string"},
+    "events": {"type": "array"},
+    "message": {"type": "string"}
+  }
+}

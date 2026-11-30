@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": ["language", "intent", "sentiment", "needs_order_lookup", "confidence"],
+  "properties": {
+    "language": {"type": "string"},
+    "intent": {
+      "type": "string",
+      "enum": ["product_inquiry", "logistics_tracking", "order_status", "after_sales_return", "refund_request", "complaint_escalation", "general_faq"]
+    },
+    "sentiment": {"type": "string", "enum": ["positive", "neutral", "frustrated", "angry"]},
+    "extracted_order_no": {"type": ["string", "null"]},
+    "needs_order_lookup": {"type": "boolean"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "name": "eur_to_usd_profit_calculation",
+    "mode": "deterministic_only",
+    "input": {
+      "gross_amount": 1000.0,
+      "refund_amount": 50.0,
+      "cogs_amount": 320.0,
+      "platform_fee": 150.0,
+      "shipping_cost": 120.0,
+      "currency": "EUR",
+      "target_currency": "USD"
+    },
+    "expected_keys": ["net_revenue", "gross_profit", "gross_margin_pct"]
+  }
+]

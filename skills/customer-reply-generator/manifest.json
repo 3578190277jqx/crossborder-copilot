@@ -1,0 +1,17 @@
+{
+  "id": "customer-reply-generator",
+  "name": "带引用智能客服回复生成",
+  "version": "1.0.0",
+  "category": "customer_service",
+  "description": "Generate grounded multilingual customer support replies with KB citations and handoff detection.",
+  "execution_mode": "llm",
+  "required_tools": ["knowledge-retrieval", "order-status-query", "logistics-tracking"],
+  "permission_level": "read",
+  "risk_level": "medium",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "cs_agent"],
+  "timeout_seconds": 35,
+  "exception_rules": {"retries": 1, "on_failure": "escalate"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["source_title", "category"],
+  "properties": {
+    "source_title": {"type": "string"},
+    "source_description": {"type": "string"},
+    "category": {"type": "string"},
+    "weight_kg": {"type": "number"},
+    "target_platform": {"type": "string"}
+  }
+}

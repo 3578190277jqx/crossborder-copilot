@@ -1,0 +1,8 @@
+[
+  {
+    "name": "scan_anomalies",
+    "mode": "deterministic_only",
+    "input": {"dispatch_sla_hours": 48},
+    "expected_keys": ["total_scanned", "anomaly_count", "anomalies"]
+  }
+]

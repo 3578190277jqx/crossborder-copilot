@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "required": ["order_no"],
+  "properties": {
+    "order_no": {"type": "string", "minLength": 2}
+  }
+}

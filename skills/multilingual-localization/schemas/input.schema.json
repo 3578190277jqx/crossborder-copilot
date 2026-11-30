@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["target_language", "base_title", "base_bullets", "base_description"],
+  "properties": {
+    "target_language": {"type": "string"},
+    "base_title": {"type": "string"},
+    "base_bullets": {"type": "array", "items": {"type": "string"}},
+    "base_description": {"type": "string"},
+    "base_seo_keywords": {"type": "array", "items": {"type": "string"}}
+  }
+}

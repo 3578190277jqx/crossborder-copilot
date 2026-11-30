@@ -1,0 +1,8 @@
+[
+  {
+    "name": "track_seeded_order",
+    "mode": "deterministic_only",
+    "input": {"order_no": "CB-ORD-1002"},
+    "expected_keys": ["found", "order_no"]
+  }
+]

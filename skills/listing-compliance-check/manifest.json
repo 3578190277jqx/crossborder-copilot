@@ -1,0 +1,18 @@
+{
+  "id": "listing-compliance-check",
+  "name": "商品合规辅助检查",
+  "version": "1.0.0",
+  "category": "product",
+  "description": "Hybrid deterministic rule + LLM semantic compliance check before listing approval.",
+  "execution_mode": "hybrid",
+  "entry_script": "scripts/run.py",
+  "required_tools": [],
+  "permission_level": "read",
+  "risk_level": "medium",
+  "requires_human_approval": true,
+  "allowed_agents": ["orchestrator", "product_agent"],
+  "timeout_seconds": 35,
+  "exception_rules": {"retries": 1, "on_failure": "escalate"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

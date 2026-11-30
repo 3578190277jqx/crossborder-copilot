@@ -1,0 +1,6 @@
+{
+  "type": "object",
+  "properties": {
+    "dispatch_sla_hours": {"type": "integer", "minimum": 1, "default": 48}
+  }
+}

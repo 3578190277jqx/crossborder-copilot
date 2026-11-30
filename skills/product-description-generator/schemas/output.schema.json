@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["bullet_points", "description", "seo_keywords"],
+  "properties": {
+    "bullet_points": {"type": "array", "items": {"type": "string"}, "minItems": 3},
+    "description": {"type": "string", "minLength": 20},
+    "seo_keywords": {"type": "array", "items": {"type": "string"}}
+  }
+}

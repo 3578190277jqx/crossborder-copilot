@@ -1,0 +1,14 @@
+[
+  {
+    "name": "de_localization",
+    "mode": "live_llm",
+    "input": {
+      "target_language": "de",
+      "base_title": "AeroBrew Portable Espresso Maker 20Bar USB-C Travel Coffee Machine",
+      "base_bullets": ["20Bar high-pressure extraction for rich crema", "USB-C fast charging for camping and car travel"],
+      "base_description": "Compact 620g portable espresso brewer compatible with ground coffee and capsules.",
+      "base_seo_keywords": ["portable espresso maker", "travel coffee brewer"]
+    },
+    "expected_keys": ["language", "localized_title", "localized_bullets", "localized_description"]
+  }
+]

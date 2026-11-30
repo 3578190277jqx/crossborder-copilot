@@ -1,0 +1,14 @@
+[
+  {
+    "name": "lumbar_pillow_desc",
+    "mode": "live_llm",
+    "input": {
+      "source_title": "人体工学记忆棉护腰靠垫 办公椅汽车腰靠透气网布",
+      "source_description": "高密度慢回弹记忆棉，可拆洗透气网眼布套，人体工学双翼支撑",
+      "category": "Home & Office Ergonomics",
+      "weight_kg": 0.68,
+      "target_platform": "shopify"
+    },
+    "expected_keys": ["bullet_points", "description", "seo_keywords"]
+  }
+]

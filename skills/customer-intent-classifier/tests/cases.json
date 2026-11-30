@@ -1,0 +1,8 @@
+[
+  {
+    "name": "logistics_inquiry_with_order",
+    "mode": "live_llm",
+    "input": {"message": "Hi, where is my order CB-ORD-1002? It has been 5 days."},
+    "expected_keys": ["language", "intent", "needs_order_lookup"]
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "id": "logistics-tracking",
+  "name": "确定性物流轨迹跟踪",
+  "version": "1.0.0",
+  "category": "order",
+  "description": "Query carrier, tracking number, current status, and transit events for an order.",
+  "execution_mode": "deterministic",
+  "entry_script": "scripts/run.py",
+  "required_tools": ["logistics_db"],
+  "permission_level": "read",
+  "risk_level": "low",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "cs_agent", "order_agent"],
+  "timeout_seconds": 10,
+  "exception_rules": {"retries": 0, "on_failure": "fallback"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

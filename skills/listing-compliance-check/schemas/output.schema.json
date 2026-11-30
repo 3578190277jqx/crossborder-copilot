@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "required": ["compliance_status", "rule_issues", "ai_advisories", "summary"],
+  "properties": {
+    "compliance_status": {"type": "string", "enum": ["pass", "warning", "blocked"]},
+    "rule_issues": {"type": "array", "items": {"type": "object"}},
+    "ai_advisories": {"type": "array", "items": {"type": "string"}},
+    "summary": {"type": "string"}
+  }
+}

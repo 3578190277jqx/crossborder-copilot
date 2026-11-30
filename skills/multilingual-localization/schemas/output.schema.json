@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": ["language", "localized_title", "localized_bullets", "localized_description", "localized_seo_keywords"],
+  "properties": {
+    "language": {"type": "string"},
+    "localized_title": {"type": "string"},
+    "localized_bullets": {"type": "array", "items": {"type": "string"}},
+    "localized_description": {"type": "string"},
+    "localized_seo_keywords": {"type": "array", "items": {"type": "string"}},
+    "localization_notes": {"type": "string"}
+  }
+}

@@ -1,0 +1,8 @@
+[
+  {
+    "name": "return_policy_lookup",
+    "mode": "deterministic_only",
+    "input": {"query": "return window refund policy days", "top_k": 3},
+    "expected_keys": ["hits", "hit_count"]
+  }
+]

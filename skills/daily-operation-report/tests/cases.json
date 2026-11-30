@@ -1,0 +1,8 @@
+[
+  {
+    "name": "daily_metrics_snapshot",
+    "mode": "deterministic_only",
+    "input": {"base_currency": "USD"},
+    "expected_keys": ["deterministic_metrics", "executive_summary"]
+  }
+]

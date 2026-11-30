@@ -1,0 +1,8 @@
+[
+  {
+    "name": "query_seeded_order",
+    "mode": "deterministic_only",
+    "input": {"order_no": "CB-ORD-1001"},
+    "expected_keys": ["found", "order_no"]
+  }
+]

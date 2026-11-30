@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "report_date": {"type": "string"},
+    "base_currency": {"type": "string", "default": "USD"},
+    "shop_id": {"type": "string"}
+  }
+}

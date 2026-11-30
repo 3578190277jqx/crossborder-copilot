@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "required": ["deterministic_metrics", "executive_summary", "key_findings", "action_recommendations"],
+  "properties": {
+    "deterministic_metrics": {"type": "object"},
+    "executive_summary": {"type": "string"},
+    "key_findings": {"type": "array", "items": {"type": "string"}},
+    "action_recommendations": {"type": "array", "items": {"type": "string"}}
+  }
+}

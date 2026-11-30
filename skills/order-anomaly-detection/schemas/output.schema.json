@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["total_scanned", "anomaly_count", "anomalies"],
+  "properties": {
+    "total_scanned": {"type": "integer"},
+    "anomaly_count": {"type": "integer"},
+    "anomalies": {"type": "array"}
+  }
+}

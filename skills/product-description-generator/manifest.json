@@ -1,0 +1,17 @@
+{
+  "id": "product-description-generator",
+  "name": "商品卖点与详情描述生成",
+  "version": "1.0.0",
+  "category": "product",
+  "description": "Generate 5 structured bullet points, product description, and SEO tags.",
+  "execution_mode": "llm",
+  "required_tools": [],
+  "permission_level": "write",
+  "risk_level": "low",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "product_agent"],
+  "timeout_seconds": 40,
+  "exception_rules": {"retries": 1, "on_failure": "fallback"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

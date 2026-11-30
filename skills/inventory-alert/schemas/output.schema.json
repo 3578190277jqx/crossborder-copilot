@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["total_skus", "alert_count", "alerts"],
+  "properties": {
+    "total_skus": {"type": "integer"},
+    "alert_count": {"type": "integer"},
+    "alerts": {"type": "array"}
+  }
+}

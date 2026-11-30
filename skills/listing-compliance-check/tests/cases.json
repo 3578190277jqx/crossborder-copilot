@@ -1,0 +1,12 @@
+[
+  {
+    "name": "battery_hazmat_warning",
+    "mode": "deterministic_only",
+    "input": {
+      "title": "Solar Camping Lantern with LiFePO4 Battery Pack",
+      "description": "Portable waterproof outdoor emergency light",
+      "target_platform": "amazon"
+    },
+    "expected_keys": ["compliance_status", "rule_issues"]
+  }
+]

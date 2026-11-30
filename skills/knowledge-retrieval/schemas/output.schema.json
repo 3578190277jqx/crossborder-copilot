@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["hits", "hit_count"],
+  "properties": {
+    "hits": {"type": "array", "items": {"type": "object"}},
+    "hit_count": {"type": "integer", "minimum": 0}
+  }
+}

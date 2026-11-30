@@ -1,0 +1,18 @@
+{
+  "id": "profit-calculator",
+  "name": "跨境确定性利润核算",
+  "version": "1.0.0",
+  "category": "operation",
+  "description": "Deterministic calculation of net revenue, FX conversion, platform fee, gross profit, and margin.",
+  "execution_mode": "deterministic",
+  "entry_script": "scripts/run.py",
+  "required_tools": ["finance_service"],
+  "permission_level": "read",
+  "risk_level": "low",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "operation_agent", "product_agent"],
+  "timeout_seconds": 10,
+  "exception_rules": {"retries": 0, "on_failure": "escalate"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

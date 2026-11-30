@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "required": ["gross_amount"],
+  "properties": {
+    "gross_amount": {"type": "number", "minimum": 0},
+    "refund_amount": {"type": "number", "minimum": 0, "default": 0},
+    "cogs_amount": {"type": "number", "minimum": 0, "default": 0},
+    "platform_fee": {"type": "number", "minimum": 0, "default": 0},
+    "platform_fee_rate": {"type": "number", "minimum": 0, "maximum": 1},
+    "shipping_cost": {"type": "number", "minimum": 0, "default": 0},
+    "currency": {"type": "string", "default": "USD"},
+    "target_currency": {"type": "string", "default": "USD"}
+  }
+}

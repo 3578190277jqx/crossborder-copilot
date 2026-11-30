@@ -1,0 +1,18 @@
+{
+  "id": "daily-operation-report",
+  "name": "自动经营日报分析生成",
+  "version": "1.0.0",
+  "category": "operation",
+  "description": "Aggregate deterministic daily KPIs and produce executive AI anomaly analysis and action items.",
+  "execution_mode": "hybrid",
+  "entry_script": "scripts/run.py",
+  "required_tools": ["finance_service", "commerce_db"],
+  "permission_level": "read",
+  "risk_level": "low",
+  "requires_human_approval": false,
+  "allowed_agents": ["orchestrator", "operation_agent"],
+  "timeout_seconds": 40,
+  "exception_rules": {"retries": 1, "on_failure": "fallback"},
+  "input_schema": "schemas/input.schema.json",
+  "output_schema": "schemas/output.schema.json"
+}

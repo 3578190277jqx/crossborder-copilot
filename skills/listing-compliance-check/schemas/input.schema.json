@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["title", "description", "target_platform"],
+  "properties": {
+    "title": {"type": "string"},
+    "description": {"type": "string"},
+    "target_platform": {"type": "string"}
+  }
+}
