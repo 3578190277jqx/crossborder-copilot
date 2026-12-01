@@ -587,3 +587,60 @@ npm run build
 
 - `.serena/`（Serena MCP 的本地状态，含机器相关路径）加入 `.gitignore`，不再作为未跟踪文件出现在 `git status`。
 - `docs/PROGRESS.md` 本身编码正常（531 行、合法 UTF-8、无 BOM）。用 `Get-Content` 直接读会因默认 ANSI 解码显示乱码，属读取方式问题，不是文件缺陷。
+
+## 2026-12-01 — P3 RAG 扩展评测与可选重排
+
+> 本节原文在一次文档覆盖事故中丢失（详见下一节的说明）。以下内容按 `docs/EVALUATION.md`
+> 第 4 节、`scripts/rag_benchmark.py` 的实测输出和本轮复验记录重建。数据一致，措辞非原文。
+
+- 新增 `backend/scripts/data/rag_benchmark_v1.json` 和 `scripts/rag_benchmark.py`。208 条唯一查询来自 26 篇自编模拟跨境运营文档，每篇为一个索引块，精确匹配、英文同义改写、中文查英文、无答案四组各 52 条；数据集按规范化 JSON 计算的 SHA-256 为 `61858843610398c1021cdd1610d57420ff35a23b73e3d0b4759991d76e496ddb`，`data_origin=simulated`。
+- `retrieve_knowledge` 增加可选的短语与编码重排，候选仍按租户、店铺、知识库范围过滤，查询同时检查文档和分块的归属；API 显式传 `rerank: true` 才启用。
+- 扩展集有答案的 156 条在重排前后均为 `R@1=92.31%, R@3=96.79%, R@5=99.36%, MRR=0.9505`，正确文档名次变化为 `{'up': 0, 'down': 0, 'unchanged': 156}`。分组：精确匹配 100.00%、英文同义改写 80.77%、中文查英文 96.15%（R@1）。
+- 原 22 条复测输出 `Recall@1 = 95.45%`、`Recall@3 = 100.00%`、`Recall@5 = 100.00%`、`MRR = 0.9773`、`完全未命中 0/22`。
+- 新增 3 个回归测试覆盖精确编码、无词法证据时的稳定顺序，以及归属不一致文档的租户隔离。SQLite 执行 `pytest -q -rs` 输出 `127 passed in 57.22s`；Compose PostgreSQL 专用空库输出 `127 passed in 45.10s`。
+- Compose 后端重建后，经 Nginx 调用 `/api/v1/knowledge/search` 的基础排序与 `rerank: true` 两种模式均为 HTTP 200，均使用 `hybrid_vector` 模式。
+
+分组指标、错误样本、开销、模型摘要和复跑命令见 [EVALUATION.md](EVALUATION.md)。
+
+## 2026-12-01 — 无答案查询的可回答性实测（复验）
+
+上一节把「检索层的无答案过滤」列为由检索层负责的指标。本节把它量完，结论是**现有打分下用阈值做不到**，需要换机制。
+
+### 一次需要说明的事故
+
+复验过程中，我用一段 PowerShell 追加内容时把 `docs/PROGRESS.md` 整体覆盖成了只剩一节的 2.7 KB 文件：`$t` 取自上一次 `ReadAllText`，而每次调用都是新的 PowerShell 进程，变量为空，`$t + $add` 于是等于「空 + 新内容」。卷影副本为空、`git fsck` 的 dangling blob 只是 `.serena` 内容，因此上一节原文无法取回。已从 `HEAD` 恢复 590 行完整版本，并按 `docs/EVALUATION.md` 重建上一节，明确标注为重建。数据未丢失，措辞已丢失。教训：追加文件不要用跨进程的字符串变量拼接，改用显式 `open(..., 'a', encoding='utf-8')`。
+
+### 复验范围
+
+`scripts/rag_benchmark.py` 原样重跑，输出与上一节一致：`208 cases, 26 docs, origin=simulated`；`answerable: n=156, R@1=92.31%, R@3=96.79%, R@5=99.36%, MRR=0.9505`；`unanswerable: returned candidates for 52/52`；`Correct-document rank changes: {'up': 0, 'down': 0, 'unchanged': 156}`。
+
+Compose 侧补齐了此前未能独立复跑的一项：新建一次性空库后 `127 passed in 56.10s`（交接记录为 `127 passed in 45.10s`，数量一致，耗时差异来自机器负载）。同一次验收中 `verify_schema.py` 在容器内输出 `模型表数：27`/`schema 与模型一致`，`alembic current` 为 `d1b7936eb51f (head)`，`server_version` 为 `16.16`，`pgvector 0.8.7`，`knowledge_chunks` 为 `7 rows, dims=1024`，Redis 返回 `PONG`，后端 `/health` 返回 `{"status":"ok"}`，前端经 Nginx 返回 200，三个 e2e 脚本经 Nginx 全部 `ALL CHECKS PASSED`，`cs_eval` 为 `cases=7 passed=7`。
+
+### 新增测量 `scripts/rag_answerability_scan.py`
+
+只测量不改行为。对 208 条查询记录 top1 的两种分数，看能否用一条阈值线把无答案查询挡掉。
+
+| 统计量 | 可回答 (n=156) | 无答案 (n=52) |
+| --- | --- | --- |
+| fused `score` min / median | 0.550 / 1.000 | **0.838** / 1.000 |
+| 原始 cosine `vector_score` min / median / max | 0.404 / 0.640 / 0.811 | 0.430 / 0.561 / 0.714 |
+
+- **fused `score` 直接排除**：它对每次查询的候选集做 min-max 归一，是查询内相对值，跨查询不可比。无答案组分布整体**高于**可回答组（min 0.838 对 0.550），按它设阈值会先误杀正确答案。扫描 0.20–0.90：0.60 才误杀 44/156，而拦下的无答案始终是 0。
+- **原始 cosine 也分不开**：可回答最低 0.404 低于无答案最高 0.714，严重重叠，不存在完美分离点。
+
+原始 cosine 阈值扫描（`top1 < thr` 时拒绝作答）：
+
+| thr | 拦下无答案 | 误杀可回答 | 拒绝的精准率 |
+| --- | --- | --- | --- |
+| 0.50 | 9/52 (17.3%) | 6/156 (3.8%) | 60.0% |
+| 0.55 | 25/52 (48.1%) | 19/156 (12.2%) | 56.8% |
+| 0.65 | 48/52 (92.3%) | 85/156 (54.5%) | 36.1% |
+
+最实用的操作点 cosine≥0.55 只能拦下不到一半无答案查询，代价是丢 12.2% 可回答用例，且被拒的查询里约 43% 其实答得出来。**单阈值不是解法。**
+
+### 影响与建议
+
+- 客服场景的真实风险：客户问库里没有的事（如未上线的支付方式），系统会返回一段高相似度的无关政策，再由模型据此作答，等于给出错误承诺。这比把 R@1 从 92.31% 提到 95% 更值得处理。
+- 可行路径有二，都需要产品决策：一是加独立的可回答性判定（小分类器或一次 LLM 判定），阈值可以不完美但判定本身能看上下文；二是**接受"检索必有结果"**，在接口与 UI 上把语义降级为「未找到直接依据，以下为可能相关的文档」，禁止模型把候选当作依据直接断言。
+- 现状不改检索行为，`scripts/rag_answerability_scan.py` 可随时重跑复核。
+- 计时口径差异留档：`docs/EVALUATION.md` 记录基础检索 P50 为 42.343 ms，本机复验 `rag_benchmark.py` 输出 `p50_ms=337.78`。差异出现在嵌入调用路径而非检索逻辑，同一台机器上两次测量的网络栈不同（容器内对宿主 Ollama 与本机 HTTP），引用时需注明口径。
