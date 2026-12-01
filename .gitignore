@@ -33,3 +33,6 @@ frontend/.vite/
 Thumbs.db
 .vscode/
 .idea/
+
+# Agent tooling (local editor/MCP state, holds machine-specific paths)
+.serena/

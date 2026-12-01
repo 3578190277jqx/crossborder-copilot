@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 
 import pytest
 from sqlalchemy import select
@@ -126,3 +127,44 @@ def test_cs_agent_cannot_trigger_write_workflows_via_agent_run(client):
         json={"query": "生成今日经营日报"},
     )
     assert rep.status_code == 403
+
+
+def test_model_base_url_survives_fake_ip_proxy_without_opening_ssrf(monkeypatch):
+    """A Clash/mihomo fake-ip proxy answers every A record with 198.18.0.0/15 (RFC 2544).
+
+    `ipaddress` calls that range reserved, so a naive private-range check would reject every
+    cloud endpoint and make provider configuration impossible on such a machine. The exception
+    applies to domain lookups only: IP literals are judged on themselves, so the metadata
+    guard cannot be bypassed by a hostile or proxied resolver.
+    """
+    import app.core.security as security_module
+
+    def fake_ip_resolver(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.0.170", 0))]
+
+    monkeypatch.setattr(security_module.socket, "getaddrinfo", fake_ip_resolver)
+
+    ok_cloud, reason_cloud = security_module.validate_model_base_url(
+        "deepseek", "https://api.deepseek.com/v1"
+    )
+    assert ok_cloud is True
+    assert "fake-ip" in reason_cloud
+
+    # Metadata target is an IP literal: it must be refused regardless of what DNS would say.
+    ok_metadata, _ = security_module.validate_model_base_url("openai", "http://169.254.169.254/latest")
+    assert ok_metadata is False
+
+    # A literal inside the fake-ip range is not exempt either.
+    ok_literal, _ = security_module.validate_model_base_url("deepseek", "https://198.18.0.170/v1")
+    assert ok_literal is False
+
+    # A genuine private answer is still refused.
+    def private_resolver(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))]
+
+    monkeypatch.setattr(security_module.socket, "getaddrinfo", private_resolver)
+    ok_private, reason_private = security_module.validate_model_base_url(
+        "deepseek", "https://internal.example.com/v1"
+    )
+    assert ok_private is False
+    assert "10.0.0.5" in reason_private

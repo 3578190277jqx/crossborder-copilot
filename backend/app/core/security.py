@@ -134,6 +134,22 @@ def detect_prompt_injection(text: str) -> tuple[bool, list[str]]:
 
 _DEFAULT_INSECURE_SECRET = "dev-insecure-secret-change-in-production-32chars"
 _METADATA_HOSTNAMES = {"metadata.google.internal", "metadata", "instance-data"}
+# RFC 2544 benchmarking range. Transparent proxies hand this out for every A record, so an
+# address inside it reveals nothing about the real destination.
+_FAKE_IP_NETWORK = ipaddress.ip_network("198.18.0.0/15")
+
+
+def _judge_model_endpoint_ip(
+    provider: str, hostname: str, ip: Any, allow_local: bool
+) -> tuple[bool, str] | None:
+    """Verdict for one address, or None when it is a proxy fake-ip that proves nothing."""
+    if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+        return False, f"模型端点 '{hostname}' 解析到禁止地址 {ip}"
+    if isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NETWORK:
+        return None
+    if (ip.is_private or ip.is_loopback or ip.is_reserved) and not allow_local:
+        return False, f"提供商 '{provider}' 不允许解析到内网/回环地址 {ip}"
+    return True, "ok"
 
 
 def validate_runtime_security_settings() -> None:
@@ -155,6 +171,12 @@ def validate_model_base_url(provider: str, base_url: str) -> tuple[bool, str]:
     Localhost/127.0.0.1 is permitted for `ollama` and local `openai_compatible` servers
     (vLLM / LM Studio), while cloud metadata hosts (169.254.169.254, metadata.google.internal)
     and non-HTTP schemes are always rejected.
+
+    Transparent proxies (Clash/mihomo fake-ip, OpenWrt dnsmasq) answer *every* A record with
+    the RFC 2544 benchmarking range 198.18.0.0/15, which `ipaddress` classifies as reserved.
+    Judging that as "internal" would make every cloud provider unconfigurable on such a
+    machine, so a domain resolving only into that range is treated as "resolution hidden by a
+    local proxy" and the range check is skipped. IP literals never get that exemption.
     """
     raw = (base_url or "").strip()
     if not raw:
@@ -174,6 +196,18 @@ def validate_model_base_url(provider: str, base_url: str) -> tuple[bool, str]:
             return True, "ok"
         return False, f"提供商 '{provider}' 不允许指向本地回环地址 '{hostname}'"
 
+    # An IP literal must be judged on itself: resolving it again would let a hostile resolver
+    # (or a fake-ip proxy) answer on its behalf.
+    try:
+        literal = ipaddress.ip_address(hostname)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        verdict = _judge_model_endpoint_ip(provider, hostname, literal, allow_local)
+        if verdict is None:
+            return False, f"模型端点 '{hostname}' 位于代理保留段 198.18.0.0/15，请改用真实域名"
+        return verdict
+
     try:
         infos = socket.getaddrinfo(hostname, None)
         ips = {info[4][0] for info in infos if info[4]}
@@ -181,15 +215,21 @@ def validate_model_base_url(provider: str, base_url: str) -> tuple[bool, str]:
         # Unresolvable external hostname will fail at connection test, not treated as SSRF here
         return True, "ok"
 
+    saw_fake_ip = False
     for raw_ip in ips:
         try:
             ip = ipaddress.ip_address(raw_ip)
         except ValueError:
             continue
-        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-            return False, f"模型端点 '{hostname}' 解析到禁止地址 {raw_ip}"
-        if (ip.is_private or ip.is_loopback or ip.is_reserved) and not allow_local:
-            return False, f"提供商 '{provider}' 不允许解析到内网/回环地址 {raw_ip}"
+        verdict = _judge_model_endpoint_ip(provider, hostname, ip, allow_local)
+        if verdict is None:
+            saw_fake_ip = True
+            continue
+        ok, reason = verdict
+        if not ok:
+            return ok, reason
+    if saw_fake_ip:
+        return True, "ok（本机代理 fake-ip，跳过 IP 段校验）"
     return True, "ok"
 
 

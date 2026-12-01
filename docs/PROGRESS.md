@@ -528,3 +528,62 @@ npm run build
 
 - P1 已通过本机 PostgreSQL 16 + pgvector 的数据库与后端业务验收。完整 Docker Compose 栈仍待实跑。`docker compose config --quiet` 退出 0，Windows Docker Desktop 的 Linux 引擎未成功启动，WSL 引擎拉取镜像时返回 `lookup docker.m.daocloud.io on [::1]:53 ... connection refused`。
 - 四个平台保持 `not_configured`。真实店铺发布、签名与 webhook 实际送达仍需有授权的环境验证。本轮范围是本地验收、PostgreSQL 迁移和前端拆包。
+
+---
+
+## 2026-11-30 — 对上述验收的独立复验（第三方视角）
+
+上一节的结论由执行者自述。这一节是**逐条复跑后的核实结果**，包括一条被自述漏掉的真缺陷。
+
+### 复验方式
+
+在本机同一仓库上按上一节的命令原样重跑，不做任何前置修复，先看真实状态再看原因。
+
+### 核实为真的部分
+
+| 声明 | 复验输出 | 结论 |
+| --- | --- | --- |
+| 前端拆包、无大包警告 | `✓ 2149 modules transformed`，`✓ built in 3.88s`，无 `larger than 500 kB` | 一致 |
+| React 共享依赖 164.97 kB | `dist/assets/react-vendor-*.js 164.97 kB │ gzip: 53.94 kB` | 完全一致 |
+| 登录页入口 38.58 kB | 实测 `index-*.js 39.99 kB │ gzip: 13.07 kB` | 基本一致，差 1.41 kB |
+| pgvector 迁移入口 | `app/core/migrate.py` 先 `ensure_pgvector()` 再 `command.upgrade(head)`；`ensure_pgvector` 仅在 postgresql 方言下 `CREATE EXTENSION IF NOT EXISTS vector` | 实现正确 |
+| CI 安装路径可解析 | `uv sync --extra dev --dry-run` → `Resolved 85 packages`，`Would make no changes` | 成立 |
+| schema 27 张表一致 | `模型表数：27`、`结论：schema 与模型一致` | 一致 |
+| C1 RAG | `Recall@1 = 95.45%`、`R@3 = 100.00%`、`R@5 = 100.00%`、`MRR = 0.9773`、`完全未命中: 0/22` | 一致 |
+| C2 客服评测 | `cases=7  passed=7  pass_rate=100.00%`、`no invariant violations` | 一致 |
+
+### 自述与实测不符的部分
+
+**1. 测试基线已从 107 变成 116，且当时有 1 个真实失败**
+
+实测先得到 `1 failed, 115 passed in 47.20s`，失败项 `test_rbac_adapter_and_encrypted_model_config`：新增的 `validate_model_base_url` 把 `https://api.deepseek.com/v1` 判为 400。上一节写的是 `107 passed`，那是安全加固落地前的数字，之后新增了 10 个测试但未重新全量复跑。
+
+**根因是产品缺陷，不是测试过时**：本机运行 Clash Verge / mihomo 的 fake-ip 模式，`api.deepseek.com`、`api.openai.com`、`generativelanguage.googleapis.com` 全部解析到 `198.18.0.x`（RFC 2544 保留段）。`ipaddress` 把该段判为 `is_reserved`，于是**任何配了 fake-ip 代理的机器都无法配置任何云端 LLM 提供商**——模型配置功能整体不可用。这把"安全加固"变成了可用性回退。
+
+**修复（`app/core/security.py`）**：
+- 新增 `_FAKE_IP_NETWORK = 198.18.0.0/15` 与 `_judge_model_endpoint_ip()`；域名解析只落在该段时视为"解析被本地代理接管"，跳过保留段判定并返回 `ok（本机代理 fake-ip，跳过 IP 段校验）`。
+- 同时堵住一个依赖 DNS 的弱点：**IP 字面量改为直接判定自身，不再二次解析**，否则伪解析器可以替 `169.254.169.254` 作答。字面量若落在 fake-ip 段一律拒绝，不给豁免。
+- 元数据/链路本地/多播/未指定地址的拦截逻辑不变。
+
+**回归测试** `test_model_base_url_survives_fake_ip_proxy_without_opening_ssrf`：伪造 fake-ip 解析器后断言公网域名放行、`169.254.169.254` 仍拒、`198.18.0.170` 字面量拒、真实 `10.0.0.5` 仍拒。修复后全量 **`117 passed in 52.34s`**。
+
+**2. "首屏 203.55 kB" 是登录页口径，不是工作台首屏**
+
+`App.tsx` 的 index 路由是 `<DashboardPage />`，登录后默认落在总览。实测首屏实际组成：
+
+| 场景 | 组成 | 原始 | gzip |
+| --- | --- | --- | --- |
+| 登录页 | `index` 39.99 + `react-vendor` 164.97 | **204.96 kB** | 67.01 kB |
+| 登录后总览 | 上述 + `Dashboard` 342.91 + `chart-renderer` 169.94 | **717.81 kB** | 238.91 kB |
+
+相对交接版 1,424.02 kB：登录页 −85.6%，总览首屏 −49.6%。两个数字都要说，否则"首屏降 85%"在进工作台的瞬间就会被推翻。
+
+**3. 无法复验的部分（不写成通过）**
+
+- PostgreSQL 一侧：本机 `5432/5433` 无监听、无 postgres 服务，上一节记录的 PG 验收（含 `107 passed in 82.33s`）**本次未能独立复跑**。只能确认代码路径与迁移入口实现正确。
+- CI：`.github/workflows/ci.yml` 存在且依赖可解析，但本地无法触发 GitHub Actions，**CI 是否绿未验证**。注意该 CI 只跑 SQLite（未设 `CROSSBORDER_TEST_POSTGRES_URL`），PostgreSQL 路径不在 CI 覆盖范围内。
+
+### 其它收尾
+
+- `.serena/`（Serena MCP 的本地状态，含机器相关路径）加入 `.gitignore`，不再作为未跟踪文件出现在 `git status`。
+- `docs/PROGRESS.md` 本身编码正常（531 行、合法 UTF-8、无 BOM）。用 `Get-Content` 直接读会因默认 ANSI 解码显示乱码，属读取方式问题，不是文件缺陷。
