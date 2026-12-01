@@ -36,6 +36,8 @@ class ImportProductItem(BaseModel):
     target_platform: str = "shopify"
     target_languages: list[str] = ["en", "de", "ja"]
     attributes: dict[str, Any] = {}
+    images: list[str] | None = None
+    variants: list[dict[str, Any]] | None = None
 
 
 class ImportProductsRequest(BaseModel):

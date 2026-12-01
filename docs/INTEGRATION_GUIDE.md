@@ -85,10 +85,9 @@ cd backend
 
 自检期望：`verdict=ok`，探测 URL 为 `https://{shop}/admin/api/{version}/shop.json`。
 
-已实现能力：创建商品（`status=draft`）、标题/描述/卖点/标签/厂商/类目/单变体 SKU/价格/重量。
-**未实现**：图片上传（`product_images`）、多变体矩阵、商品更新（当前只建不更）、集合与库存位置绑定。
+草稿创建请求支持同一规格维度下的多个 SKU，以及通过 `product.images[].src` 引用的图片 URL。请求形状以假 HTTP 响应测试，本轮尚无真实店铺验证。二进制图片上传、多个规格维度及商品更新尚未接入。该适配器使用 Shopify 的旧版 REST 商品接口。参见 [Shopify Product 资源](https://shopify.dev/docs/api/admin-rest/latest/resources/product)。
 
-### 2.2 Amazon SP-API（**重要：签名未实现，暂不可真实调用**）
+### 2.2 Amazon SP-API（单 SKU 映射，未验证真实提交）
 
 | 变量 | 说明 |
 | --- | --- |
@@ -98,11 +97,7 @@ cd backend
 | `SP_API_ENDPOINT` | 北美 `https://sellingpartnerapi-na.amazon.com`；欧洲/远东不同 |
 | `SP_API_PRODUCT_TYPE` | 默认 `PRODUCT` |
 
-**诚实声明**：真实 SP-API 调用要求 **AWS SigV4 请求签名**（以及 LWA token 换取流程）。本项目目前**只实现了请求体映射（`listings/2021-08-01/items`）与 Bearer token 头，没有实现 SigV4 签名**。因此即使填了有效 token，Amazon 也会拒绝。
-
-这意味着：**Amazon 渠道现在是"请求体已就绪、签名待补"的半成品状态**。探测会如实返回 `403`/`401`，不会假装可用。要真正启用，需要补：LWA refresh → access token 流程 + SigV4 签名器。
-
-已实现能力：`attributes.item_name` / `bullet_point`（≤5 条）/ `product_description` / `list_price` 的字段映射与长度校验。
+当前适配器可组装单 SKU 的商品数据，并使用手动提供的 LWA access token。自动换取和续期尚未接入。父子 SKU 需要按商品类型和市场分别组装与提交，当前会在发送前拦截多变体。参见 [Amazon SP-API 调用说明](https://developer-docs.amazon.com/sp-api/docs/using-postman-for-selling-partner-api-models)和[商品类型定义](https://developer-docs.amazon.com/sp-api/docs/retrieve-a-product-type-definition)。
 
 ### 2.3 TikTok Shop（**重要：签名未实现，不可探测**）
 
@@ -115,10 +110,7 @@ cd backend
 **诚实声明**：TikTok Shop 每个请求都要求 `sign` + `timestamp` 查询参数（对排序后的参数+路径+请求体做 HMAC-SHA256）。本项目**没有实现签名**，因此：
 
 - 自检返回 `unsupported` 并说明原因（而非伪造一个 `ok`）
-- 真实推送会被 TikTok 拒绝
-
-已实现能力：`product/202309/products` 的请求体结构（标题、描述、SKU、价格、库存）。
-**未实现**：签名、图片、类目树查询、属性必填校验。
+- 平台要求 `Upload Product Image` 返回的 URI。当前缺少上传步骤，配置凭据后也会在商品发送前返回 `rejected`。参见 [TikTok Shop Create Product](https://partner.tiktokshop.com/docv2/page/6502fc8da57708028b42b18a)。
 
 ### 2.4 eBay Sell Inventory API（**部分实现：还缺 offer 步骤**）
 
@@ -130,7 +122,7 @@ cd backend
 
 自检期望：`verdict=ok`，探测 URL `{endpoint}/sell/inventory/v1/inventory_item?limit=1`。
 
-**诚实声明**：eBay 真正上架一个商品需要三步：`PUT inventory_item` → `POST offer` → `POST offer/{id}/publish`。本项目**只实现了第一步**（上传库存商品记录）。因此一次成功调用只在 eBay 后台产生一个商品记录，**不会出现在买家可见的刊登列表里**。`delivered` 在这里的准确含义是"eBay 接受了库存商品记录"，不等于"已上架售卖"。
+单 SKU 适配器只到库存项写入。`204` 缺少刊登编号时，系统保留 HTTP 状态并记录 `failed`，提示核对执行结果。多变体需要库存项、Inventory Item Group 和 Offer 发布，当前在发请求前返回 `rejected`。参见 [eBay Offer 发布流程](https://www.developer.ebay.com/api-docs/sell/static/inventory/managing-offers.html)。
 
 ---
 

@@ -66,6 +66,16 @@ docker compose up --build -d
 
 后端启动时先通过 `python -m app.core.migrate` 启用 pgvector，再应用 Alembic 迁移。使用自管 PostgreSQL 时，服务端需要安装 pgvector，且在扩展尚未启用时需由具备权限的账号执行初始化。数据库已启用 `vector` 后可使用常规迁移账号运行该命令。
 
+后端和前端构建分别使用 `uv.lock` 与 `package-lock.json`。如果当前 Docker 镜像站无法返回基础镜像，可以在本次构建中指定镜像地址：
+
+```powershell
+docker compose build --build-arg PYTHON_IMAGE=registry-1.docker.io/library/python:3.12-slim backend
+docker compose build --build-arg NODE_IMAGE=registry-1.docker.io/library/node:22-alpine --build-arg NGINX_IMAGE=registry-1.docker.io/library/nginx:1.27-alpine frontend
+docker compose up -d --no-build
+```
+
+Docker Desktop 默认从容器通过 `http://host.docker.internal:11434` 访问宿主机的 Ollama。参见 [Docker Desktop 网络文档](https://docs.docker.com/desktop/features/networking/)。
+
 ## 运行测试
 ```bash
 cd backend

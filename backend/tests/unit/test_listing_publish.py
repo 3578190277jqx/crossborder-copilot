@@ -50,6 +50,7 @@ def approved_product(seeded):
         target_platform="shopify",
         status="approved",
         compliance_status="pass",
+        data_origin="simulated",
     )
     db.add(p)
     db.flush()
@@ -419,11 +420,10 @@ def _multi_variant_payload(product: ProductDraft) -> tuple[dict, dict]:
     return payload, loc
 
 
-def test_multi_variant_and_images_across_all_four_mappers(approved_product):
+def test_shopify_multi_variant_and_image_draft(approved_product):
     _, _, _, p = approved_product
     payload, loc = _multi_variant_payload(p)
 
-    # Shopify
     s_req, s_err = build_publish_request(
         "shopify",
         payload=payload,
@@ -436,50 +436,93 @@ def test_multi_variant_and_images_across_all_four_mappers(approved_product):
     assert len(s_req.body["product"]["variants"]) == 2
     assert s_req.body["product"]["variants"][1]["sku"] == "CB-TEST-9001-SLV"
     assert s_req.body["product"]["variants"][1]["price"] == "94.99"
+    assert [v["option1"] for v in s_req.body["product"]["variants"]] == ["Matte Black", "Brushed Silver"]
+    assert s_req.body["product"]["status"] == "draft"
 
-    # Amazon SP-API
-    a_req, a_err = build_publish_request(
-        "amazon_sp_api",
-        payload=payload,
-        loc=loc,
-        options={
-            "access_token": "Atza_x",
-            "seller_id": "A1SELLER",
-            "marketplace_id": "ATVPDKIKX0DER",
-            "endpoint": "https://sellingpartnerapi-na.amazon.com",
-        },
-    )
-    assert a_err == []
-    attrs = a_req.body["attributes"]
-    assert attrs["main_product_image_locator"][0]["media_location"] == "https://cdn.example.com/espresso-main.jpg"
-    assert attrs["variation_theme"][0]["name"] == "COLOR"
-    assert len(attrs["variants"]) == 2
 
-    # TikTok Shop
-    t_req, t_err = build_publish_request(
-        "tiktok_shop",
-        payload=payload,
-        loc=loc,
-        options={"access_token": "tts_x", "warehouse_id": "WH1"},
-    )
-    assert t_err == []
-    assert t_req.body["main_images"] == [{"uri": "https://cdn.example.com/espresso-main.jpg"}]
-    assert len(t_req.body["skus"]) == 2
-    assert t_req.body["skus"][0]["seller_sku"] == "CB-TEST-9001-BLK"
-    assert t_req.body["skus"][1]["sales_attributes"][0]["value_name"] == "Brushed Silver"
+@pytest.mark.parametrize(
+    ("channel", "configured", "missing_step"),
+    [
+        ("amazon_sp_api", {"sp_api_seller_id": "demo", "sp_api_access_token": "fixture"}, "父子 SKU"),
+        ("tiktok_shop", {"tiktok_access_token": "fixture"}, "Upload Product Image"),
+        ("ebay", {"ebay_access_token": "fixture"}, "Inventory Item Group"),
+    ],
+)
+def test_incomplete_channel_mapping_never_sends_variants(approved_product, monkeypatch, channel, configured, missing_step):
+    db, tenant, _, product = approved_product
+    payload, _ = _multi_variant_payload(product)
+    product.attributes_json = payload["attributes"]
+    db.commit()
+    for key, value in configured.items():
+        monkeypatch.setattr(get_settings(), key, value)
+    monkeypatch.setattr(httpx, "request", lambda *args, **kwargs: pytest.fail("incomplete mapping must not send"))
+    params = {"tenant_id": tenant.id, "product_id": product.id, "channel": channel, "actor_id": "tester"}
 
-    # eBay
-    e_req, e_err = build_publish_request(
-        "ebay",
-        payload=payload,
-        loc=loc,
-        options={"access_token": "ebay_x"},
+    preview = pub.publish_listing(db, **params, dry_run=True)
+    assert preview["reason"] == "rejected"
+    assert missing_step in " ".join(preview["preview"]["errors"])
+    assert len(preview["preview"]["listing"]["variants"]) == 2
+    assert "body" not in preview["preview"]
+    assert not pub.list_exports(db, tenant_id=tenant.id, product_id=product.id)
+
+    result = pub.publish_listing(db, **params)
+    assert result["publish"]["delivery_status"] == pub.REJECTED
+    assert result["publish"]["http_status"] is None
+    assert product.status == "approved"
+
+
+def test_missing_shopify_credentials_still_preview_multimedia_input(approved_product, monkeypatch):
+    db, tenant, _, product = approved_product
+    payload, _ = _multi_variant_payload(product)
+    product.attributes_json = payload["attributes"]
+    db.commit()
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "")
+    monkeypatch.setattr(httpx, "request", lambda *args, **kwargs: pytest.fail("preview must not send"))
+
+    preview = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=product.id, channel="shopify", actor_id="tester", dry_run=True
     )
-    assert e_err == []
-    assert e_req.body["product"]["imageUrls"] == ["https://cdn.example.com/espresso-main.jpg"]
-    assert e_req.body["product"]["aspects"]["Color"] == ["Matte Black", "Brushed Silver"]
-    assert len(e_req.body["variants"]) == 2
-    assert e_req.body["availability"]["shipToLocationAvailability"]["quantity"] == 40
+
+    assert preview["reason"] == "not_configured"
+    assert preview["preview"]["listing"]["images"] == payload["attributes"]["images"]
+    assert preview["preview"]["listing"]["variants"] == payload["attributes"]["variants"]
+    assert "body" not in preview["preview"]
+    assert not pub.list_exports(db, tenant_id=tenant.id, product_id=product.id)
+
+
+def test_json_import_keeps_top_level_images_and_variants(client):
+    login = client.post("/api/v1/auth/login", json={"email": "admin@crossborder.demo", "password": "DemoAdmin123!"})
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    images = ["https://cdn.example.com/kettle.jpg"]
+    variants = [{"sku": "CB-P2-RED", "option_name": "Color", "option_value": "Red"}]
+    result = client.post("/api/v1/products/import", headers=headers, json={
+        "data_origin": "simulated",
+        "items": [{"sku": "CB-P2-JSON", "source_title": "Travel kettle", "base_price": 20,
+                   "images": images, "variants": variants}],
+    })
+    assert result.status_code == 200
+    assert result.json()["imported_count"] == 1
+    product_id = result.json()["created"][0]["id"]
+    detail = client.get(f"/api/v1/products/{product_id}", headers=headers).json()
+    assert detail["attributes"]["images"] == images
+    assert detail["attributes"]["variants"] == variants
+    assert detail["data_origin"] == "simulated"
+    assert detail["status"] == "imported"
+
+
+def test_shopify_cannot_flatten_different_option_names(approved_product):
+    _, _, _, product = approved_product
+    payload, loc = _multi_variant_payload(product)
+    payload["attributes"]["variants"][1]["option_name"] = "Size"
+
+    request, errors = build_publish_request(
+        "shopify", payload=payload, loc=loc, options={"shop_domain": "acme.myshopify.com", "access_token": "fixture"}
+    )
+
+    assert request is None
+    assert "同一规格" in " ".join(errors)
 
 
 def test_mapper_rejects_invalid_image_url_and_duplicate_variant_sku(approved_product):
@@ -535,4 +578,19 @@ def test_multi_variant_dry_run_and_fake_http_publish(approved_product, monkeypat
     assert res["publish"]["external_id"] == "990011"
     assert len(captured["json"]["product"]["variants"]) == 2
     assert captured["json"]["product"]["images"] == [{"src": "https://cdn.example.com/espresso-main.jpg", "position": 1}]
+
+
+def test_success_http_without_draft_id_does_not_confirm_delivery(approved_product, monkeypatch):
+    db, tenant, _, product = approved_product
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "fixture")
+    monkeypatch.setattr(httpx, "request", lambda *args, **kwargs: httpx.Response(201, json={"product": {}}))
+
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=product.id, channel="shopify", actor_id="tester"
+    )
+
+    assert result["publish"]["delivery_status"] == pub.FAILED
+    assert result["publish"]["http_status"] == 201
+    assert product.status == "approved"
 

@@ -19,7 +19,9 @@ Design rules:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
+from urllib.parse import urlsplit
 
 # Public documentation each mapper follows. Keep these next to the code so a reviewer can check
 # field names without hunting through a wiki.
@@ -83,6 +85,36 @@ def _extract_variants(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return [dict(v) for v in raw_vars if isinstance(v, dict)]
 
 
+def listing_preview(channel: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Describe the product and known adapter limitations without building a platform request."""
+    fields = ("sku", "option_name", "option_value", "title", "price", "stock_qty", "weight_kg")
+    return {
+        "channel": channel,
+        "listing": {
+            "sku": payload["sku"],
+            "data_origin": payload.get("data_origin"),
+            "images": _extract_images(payload),
+            "variants": [
+                {key: value for key, value in variant.items() if key in fields}
+                for variant in _extract_variants(payload)
+            ],
+        },
+        "limitations": _channel_limitations(channel, payload),
+    }
+
+
+def _channel_limitations(channel: str, payload: dict[str, Any]) -> list[str]:
+    if channel == "tiktok_shop":
+        return ["TikTok Shop 需要先通过 Upload Product Image 获取平台图片 URI，当前渠道未实现该步骤"]
+    if not _extract_variants(payload):
+        return []
+    if channel == "amazon_sp_api":
+        return ["Amazon 多变体需要按品类定义分别提交父子 SKU 并建立变体关系，当前渠道未实现该流程"]
+    if channel == "ebay":
+        return ["eBay 多变体需要各 SKU 的库存项、Inventory Item Group 和 Offer 发布，当前渠道未实现该流程"]
+    return []
+
+
 def _plain_description(payload: dict[str, Any], loc: dict[str, Any]) -> str:
     if loc.get("generated_description"):
         return str(loc["generated_description"])
@@ -114,7 +146,7 @@ def _check_common(channel: str, payload: dict[str, Any], loc: dict[str, Any]) ->
     except (TypeError, ValueError):
         errors.append("base_price 不是数字")
     else:
-        if price <= 0:
+        if not isfinite(price) or price <= 0:
             errors.append("售价必须大于 0，否则平台会拒绝上架")
     if not str(payload.get("currency") or "").strip():
         errors.append("缺少币种 currency")
@@ -123,8 +155,13 @@ def _check_common(channel: str, payload: dict[str, Any], loc: dict[str, Any]) ->
     if len(images) > 10:
         errors.append(f"图片数量 {len(images)} 超过通用上限 10 张")
     for idx, url in enumerate(images, start=1):
-        if not (url.startswith("https://") or url.startswith("http://")):
-            errors.append(f"第 {idx} 张图片 URL 非 http(s) 地址：{url[:60]}")
+        try:
+            parts = urlsplit(url)
+            valid = parts.scheme in ("https", "http") and bool(parts.hostname) and parts.username is None
+        except ValueError:
+            valid = False
+        if not valid or any(char.isspace() for char in url):
+            errors.append(f"第 {idx} 张图片须使用有效的 http(s) 地址，且不能包含登录凭据")
 
     variants = _extract_variants(payload)
     seen_skus: set[str] = set()
@@ -141,7 +178,7 @@ def _check_common(channel: str, payload: dict[str, Any], loc: dict[str, Any]) ->
         except (TypeError, ValueError):
             errors.append(f"变体 '{v_sku or idx}' 的 price 不是数字")
         else:
-            if v_price <= 0:
+            if not isfinite(v_price) or v_price <= 0:
                 errors.append(f"变体 '{v_sku or idx}' 售价必须大于 0")
         try:
             v_qty = int(var.get("stock_qty") if var.get("stock_qty") is not None else payload.get("stock_qty") or 0)
@@ -150,6 +187,15 @@ def _check_common(channel: str, payload: dict[str, Any], loc: dict[str, Any]) ->
         else:
             if v_qty < 0:
                 errors.append(f"变体 '{v_sku or idx}' 库存不能为负")
+    if channel == "shopify" and variants:
+        names = {str(var.get("option_name") or "Style").strip().casefold() or "style" for var in variants}
+        values = [str(var.get("option_value") or var.get("title") or "").strip() for var in variants]
+        if len(names) != 1:
+            errors.append("Shopify 当前只支持一维变体，所有变体必须使用同一规格名称")
+        if any(not value or len(value) > 255 for value in values):
+            errors.append("Shopify 每个变体需要填写 1–255 字符的规格值")
+        if len({value.casefold() for value in values}) != len(values):
+            errors.append("Shopify 同一规格下的变体值不能重复")
     return errors
 
 
@@ -163,9 +209,9 @@ def _shopify(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, An
     shopify_variants: list[dict[str, Any]] = []
     option_names: list[str] = []
     if raw_variants:
-        for idx, var in enumerate(raw_variants, start=1):
+        for var in raw_variants:
             opt_name = str(var.get("option_name") or "Style").strip() or "Style"
-            opt_val = str(var.get("option_value") or var.get("title") or f"Variant {idx}").strip()
+            opt_val = str(var.get("option_value") or var.get("title")).strip()
             if opt_name not in option_names:
                 option_names.append(opt_name)
             v_price = float(var.get("price") if var.get("price") is not None else base_price)
@@ -229,7 +275,6 @@ def _amazon(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any
     marketplace_id = options["marketplace_id"]
     language = options.get("language_tag") or "en_US"
     images = _extract_images(payload)
-    raw_variants = _extract_variants(payload)
 
     attributes: dict[str, Any] = {
         "item_name": [{"value": str(loc["generated_title"]).strip()[:200], "language_tag": language}],
@@ -255,22 +300,6 @@ def _amazon(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any
             attributes[f"other_product_image_locator_{idx}"] = [
                 {"media_location": extra_url, "marketplace_id": marketplace_id}
             ]
-    if raw_variants:
-        option_name = str(raw_variants[0].get("option_name") or "COLOR").strip().upper()
-        attributes["variation_theme"] = [{"name": option_name, "marketplace_id": marketplace_id}]
-        attributes["variants"] = [
-            {
-                "sku": str(var["sku"]).strip(),
-                "option_name": str(var.get("option_name") or "Style").strip(),
-                "option_value": str(var.get("option_value") or var.get("title") or f"Variant {i}").strip(),
-                "list_price": {
-                    "currency": str(payload["currency"]).upper(),
-                    "value": float(var.get("price") if var.get("price") is not None else payload.get("base_price") or 0),
-                },
-                "quantity": int(var.get("stock_qty") if var.get("stock_qty") is not None else payload.get("stock_qty") or 0),
-            }
-            for i, var in enumerate(raw_variants, start=1)
-        ]
 
     endpoint = (options.get("endpoint") or "https://sellingpartnerapi-na.amazon.com").rstrip("/")
     seller_id = options["seller_id"]
@@ -294,112 +323,25 @@ def _amazon(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any
     )
 
 
-def _tiktok(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any]) -> PublishRequest:
-    base_price = float(payload.get("base_price") or 0)
-    currency = str(payload["currency"]).upper()
-    images = _extract_images(payload)
-    raw_variants = _extract_variants(payload)
-
-    skus_payload: list[dict[str, Any]] = []
-    if raw_variants:
-        for i, var in enumerate(raw_variants, start=1):
-            v_price = float(var.get("price") if var.get("price") is not None else base_price)
-            v_qty = int(var.get("stock_qty") if var.get("stock_qty") is not None else payload.get("stock_qty") or 0)
-            opt_name = str(var.get("option_name") or "Specification").strip()
-            opt_val = str(var.get("option_value") or var.get("title") or f"Option {i}").strip()
-            skus_payload.append(
-                {
-                    "seller_sku": str(var["sku"]).strip(),
-                    "price": {"amount": f"{v_price:.2f}", "currency": currency},
-                    "inventory": [
-                        {
-                            "warehouse_id": options.get("warehouse_id") or "",
-                            "quantity": v_qty,
-                        }
-                    ],
-                    "sales_attributes": [{"attribute_name": opt_name, "value_name": opt_val}],
-                }
-            )
-    else:
-        skus_payload.append(
-            {
-                "seller_sku": payload["sku"],
-                "price": {"amount": f"{base_price:.2f}", "currency": currency},
-                "inventory": [
-                    {
-                        "warehouse_id": options.get("warehouse_id") or "",
-                        "quantity": int(payload.get("stock_qty") or 0),
-                    }
-                ],
-            }
-        )
-
-    body: dict[str, Any] = {
-        "title": str(loc["generated_title"]).strip()[:255],
-        "description": _plain_description(payload, loc),
-        "skus": skus_payload,
-    }
-    if images:
-        body["main_images"] = [{"uri": url} for url in images]
-    if options.get("category_id"):
-        body["category_id"] = options["category_id"]
-    endpoint = (options.get("endpoint") or "https://open-api.tiktokglobalshop.com").rstrip("/")
-    return PublishRequest(
-        channel="tiktok_shop",
-        method="POST",
-        url=f"{endpoint}/product/202309/products",
-        headers={"x-tts-access-token": options["access_token"], "Content-Type": "application/json"},
-        body=body,
-        docs_ref=_DOCS["tiktok_shop"],
-        external_id_path=("data", "product_id"),
-    )
-
-
 def _ebay(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any]) -> PublishRequest:
     endpoint = (options.get("endpoint") or "https://api.ebay.com").rstrip("/")
     images = _extract_images(payload)
-    raw_variants = _extract_variants(payload)
-
-    aspects: dict[str, list[str]] = {}
-    if raw_variants:
-        for i, var in enumerate(raw_variants, start=1):
-            opt_name = str(var.get("option_name") or "Style").strip() or "Style"
-            opt_val = str(var.get("option_value") or var.get("title") or f"Variant {i}").strip()
-            vals = aspects.setdefault(opt_name, [])
-            if opt_val not in vals:
-                vals.append(opt_val)
 
     product_block: dict[str, Any] = {
         "title": str(loc["generated_title"]).strip()[:80],
         "description": _plain_description(payload, loc),
-        "aspects": aspects,
+        "aspects": {},
     }
     if images:
         product_block["imageUrls"] = images
 
-    total_qty = (
-        sum(int(v.get("stock_qty") if v.get("stock_qty") is not None else payload.get("stock_qty") or 0) for v in raw_variants)
-        if raw_variants
-        else int(payload.get("stock_qty") or 0)
-    )
     body: dict[str, Any] = {
         "product": product_block,
         "condition": options.get("condition") or "NEW",
         "availability": {
-            "shipToLocationAvailability": {"quantity": total_qty}
+            "shipToLocationAvailability": {"quantity": int(payload.get("stock_qty") or 0)}
         },
     }
-    if raw_variants:
-        body["variants"] = [
-            {
-                "sku": str(var["sku"]).strip(),
-                "option_name": str(var.get("option_name") or "Style").strip(),
-                "option_value": str(var.get("option_value") or var.get("title") or f"Variant {i}").strip(),
-                "price": float(var.get("price") if var.get("price") is not None else payload.get("base_price") or 0),
-                "quantity": int(var.get("stock_qty") if var.get("stock_qty") is not None else payload.get("stock_qty") or 0),
-            }
-            for i, var in enumerate(raw_variants, start=1)
-        ]
     if payload.get("weight_kg"):
         body["packageWeightAndSize"] = {
             "weight": {"value": float(payload["weight_kg"]), "unit": "KILOGRAM"}
@@ -422,7 +364,6 @@ def _ebay(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any])
 _MAPPERS = {
     "shopify": _shopify,
     "amazon_sp_api": _amazon,
-    "tiktok_shop": _tiktok,
     "ebay": _ebay,
 }
 
@@ -435,9 +376,9 @@ def build_publish_request(
     options: dict[str, Any],
 ) -> tuple[PublishRequest | None, list[str]]:
     """Return (request, errors). Callers MUST refuse to send when errors is non-empty."""
-    if channel not in _MAPPERS:
+    if channel not in _LIMITS:
         return None, [f"未知发布渠道 '{channel}'，可选：{', '.join(CHANNELS)}"]
-    errors = _check_common(channel, payload, loc)
+    errors = _check_common(channel, payload, loc) + _channel_limitations(channel, payload)
     if errors:
         return None, errors
     return _MAPPERS[channel](payload, loc, options), []
@@ -459,4 +400,6 @@ def extract_external_id(body: Any, path: tuple[str, ...]) -> str | None:
         if not isinstance(cur, dict) or key not in cur:
             return None
         cur = cur[key]
-    return str(cur) if isinstance(cur, (str, int)) else None
+    if isinstance(cur, str):
+        return cur.strip() or None
+    return str(cur) if type(cur) is int else None

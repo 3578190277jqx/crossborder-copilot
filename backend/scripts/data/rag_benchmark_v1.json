@@ -1,0 +1,604 @@
+{
+  "version": "merchant-sop-v1",
+  "data_origin": "simulated",
+  "documents": [
+    {
+      "id": "return-unused",
+      "title": "Returns for unused desk accessories",
+      "text": "For unused desk accessories under policy RTN-110, the return portal accepts requests within 28 calendar days from delivery. The item must be unopened; delivery, not purchase, starts the clock.",
+      "queries": {
+        "exact": [
+          "RTN-110: what starts the 28 calendar days?",
+          "What is the unopened desk accessories return window under RTN-110?"
+        ],
+        "paraphrase": [
+          "When does the countdown begin if I send back an untouched desk item?",
+          "How much time do I have to request a return for sealed office accessories?"
+        ],
+        "cross_language": [
+          "没拆封的桌面配件可以在收货后多久申请退货？",
+          "未使用桌面用品的退货期限按下单还是签收计算？"
+        ],
+        "unanswerable": [
+          "Under RTN-110, what is the return courier's daily pickup cutoff?",
+          "RTN-110 的退货邮资由谁支付？"
+        ]
+      }
+    },
+    {
+      "id": "return-opened",
+      "title": "Opened desk accessory condition",
+      "text": "Opened desk accessories follow policy RTN-120. Support may offer only a condition review; the buyer supplies photographs of all original parts and the packaging before the review starts.",
+      "queries": {
+        "exact": [
+          "RTN-120: what photos start the condition review?",
+          "Opened desk accessories under RTN-120 need what evidence?"
+        ],
+        "paraphrase": [
+          "I have broken the seal on a desk item; what pictures do I need to send?",
+          "Can support immediately authorize a send-back for an office accessory with the box already opened?"
+        ],
+        "cross_language": [
+          "桌面配件已经拆包，审核前要拍哪些照片？",
+          "开封的桌面用品能直接退吗，还是要先检查成色？"
+        ],
+        "unanswerable": [
+          "What partial refund percentage does RTN-120 pay for opened accessories?",
+          "RTN-120 的成色审核几小时内完成？"
+        ]
+      }
+    },
+    {
+      "id": "damage",
+      "title": "Claims for cracked shipments",
+      "text": "For a shipment with visible damage, claim DMG-210 requires two images: the shipping carton with its label visible and a close-up of the cracked item. Keep the original packaging until the claim is reviewed.",
+      "queries": {
+        "exact": [
+          "DMG-210: which images prove visible shipment damage?",
+          "What should the customer retain under cracked shipment claim DMG-210?"
+        ],
+        "paraphrase": [
+          "A parcel arrived broken; what should the buyer photograph?",
+          "My item is cracked on arrival; can I discard the box while the claim is pending?"
+        ],
+        "cross_language": [
+          "包裹里的商品破裂了，提交理赔需要拍哪两张图？",
+          "收货发现商品损坏，原来的快递包装能丢吗？"
+        ],
+        "unanswerable": [
+          "What compensation amount does claim DMG-210 set for a cracked parcel?",
+          "DMG-210 指定了哪个独立维修服务商？"
+        ]
+      }
+    },
+    {
+      "id": "missing",
+      "title": "Delivered scan but parcel absent",
+      "text": "When carrier tracking shows delivered but the parcel is absent, use case MIS-220. Ask the buyer to check the parcel locker and household recipients, then request proof of delivery from the carrier if neither has it.",
+      "queries": {
+        "exact": [
+          "MIS-220: what is checked before requesting proof of delivery?",
+          "When does a delivered-scan case MIS-220 go back to the carrier?"
+        ],
+        "paraphrase": [
+          "Tracking says it arrived but nothing is at the door; what are the next steps?",
+          "Who should be asked for evidence if nobody at home or the locker has the missing package?"
+        ],
+        "cross_language": [
+          "轨迹显示签收但买家没拿到包裹，先核对什么？",
+          "取件柜和同住人都没有拿到，应找谁提供签收证明？"
+        ],
+        "unanswerable": [
+          "Does MIS-220 require a police report for a parcel presumed stolen?",
+          "MIS-220 承诺在几点前补发？"
+        ]
+      }
+    },
+    {
+      "id": "refund-limit",
+      "title": "Refund approval routing",
+      "text": "Policy RFD-315 requires the duty reviewer to approve any requested cash refund above USD 60. The support agent drafts a recommendation and leaves the case pending; only the reviewer may approve.",
+      "queries": {
+        "exact": [
+          "RFD-315: who approves a cash refund above USD 60?",
+          "Under RFD-315, what status does a refund recommendation have before review?"
+        ],
+        "paraphrase": [
+          "Who signs off on a larger-than-allowed cash reimbursement?",
+          "Can a customer-service agent directly authorize a refund of sixty-five dollars?"
+        ],
+        "cross_language": [
+          "超过60美元的现金退款由哪个角色批准？",
+          "普通客服能不能直接放行较大额的退款？"
+        ],
+        "unanswerable": [
+          "Which account receives the refund money under RFD-315?",
+          "RFD-315 是否支持分三期退回？"
+        ]
+      }
+    },
+    {
+      "id": "refund-clock",
+      "title": "Refund settlement estimate",
+      "text": "Procedure RFD-320 says the payment-provider estimate is 4–7 business days after the refund has been submitted to the provider. Approval time and provider-submission time are separate.",
+      "queries": {
+        "exact": [
+          "RFD-320: when do the 4–7 business days start?",
+          "Does approval count as provider submission under RFD-320?"
+        ],
+        "paraphrase": [
+          "How long should a buyer allow before a processed reimbursement shows up?",
+          "Does the clock for seeing the credit begin when our reviewer says yes?"
+        ],
+        "cross_language": [
+          "退款交给支付渠道后，预计几个工作日到账？",
+          "到账等待期是从内部审批通过开始计算吗？"
+        ],
+        "unanswerable": [
+          "What exact time does Visa post an RFD-320 cash refund?",
+          "RFD-320 给出了周末到账承诺吗？"
+        ]
+      }
+    },
+    {
+      "id": "de-dispatch",
+      "title": "Germany dispatch estimate",
+      "text": "Guide SHP-DE-415 gives 2–4 business days for Germany domestic delivery after the carrier acceptance scan. Warehouse packing time is separate.",
+      "queries": {
+        "exact": [
+          "SHP-DE-415: when does the 2–4 business day estimate start?",
+          "What Germany domestic delivery estimate is given in SHP-DE-415?"
+        ],
+        "paraphrase": [
+          "How soon should a German buyer get a parcel once the courier takes it?",
+          "Is time spent boxing an order included in the Germany transit estimate?"
+        ],
+        "cross_language": [
+          "德国境内派送预计几个工作日？",
+          "德国配送的时效从仓库打包开始还是从承运商接收扫描开始？"
+        ],
+        "unanswerable": [
+          "Which carrier logo does SHP-DE-415 require on Germany customs forms?",
+          "SHP-DE-415 是否承诺德国周日固定上门？"
+        ]
+      }
+    },
+    {
+      "id": "jp-dispatch",
+      "title": "Japan remote island delivery",
+      "text": "Guide SHP-JP-425 says remote Japanese islands carry an additional 3 business days after domestic carrier acceptance. Main-island pricing remains applicable; the guide concerns delivery timing.",
+      "queries": {
+        "exact": [
+          "SHP-JP-425: what is the remote Japanese island time allowance?",
+          "Under SHP-JP-425 does main-island pricing still apply?"
+        ],
+        "paraphrase": [
+          "How much longer should we allow for an offshore address in Japan?",
+          "Is there a different price just because the destination is a Japanese outlying island?"
+        ],
+        "cross_language": [
+          "日本离岛通常多等几个工作日？",
+          "送日本偏远岛屿是否仍采用本岛价格？"
+        ],
+        "unanswerable": [
+          "What ferry company operates the SHP-JP-425 island leg?",
+          "SHP-JP-425 是否支持日本离岛自提点地图？"
+        ]
+      }
+    },
+    {
+      "id": "customs",
+      "title": "Customs holds for invoice scans",
+      "text": "For a customs hold flagged as missing paperwork, case CUS-510 requires the commercial invoice scan and the tracking number before escalation to logistics. Do not guess a clearance date.",
+      "queries": {
+        "exact": [
+          "CUS-510: what two items are needed before escalation?",
+          "What must support avoid promising in customs hold CUS-510?"
+        ],
+        "paraphrase": [
+          "What should I gather when a shipment is held because paperwork is missing?",
+          "Can support estimate the day border processing will finish without a confirmation?"
+        ],
+        "cross_language": [
+          "海关因文件缺失扣留包裹，升级前要收哪些材料？",
+          "遇到清关阻塞，客服能自行承诺清关日期吗？"
+        ],
+        "unanswerable": [
+          "What language must a CUS-510 customs invoice use?",
+          "CUS-510 规定了海关纸质盖章页的打印尺寸吗？"
+        ]
+      }
+    },
+    {
+      "id": "address",
+      "title": "Address changes before dispatch",
+      "text": "Rule ADR-610 allows an address edit only if there is no carrier acceptance scan. Once accepted, support records the requested address and asks the carrier about redirection.",
+      "queries": {
+        "exact": [
+          "ADR-610: when can an address be edited?",
+          "Who handles redirection after acceptance in ADR-610?"
+        ],
+        "paraphrase": [
+          "Can an operator fix a mailing address after the courier has the parcel?",
+          "What should support do if the buyer moved after parcel handover?"
+        ],
+        "cross_language": [
+          "承运商已经扫描接收，运营还能直接修改收地址吗？",
+          "交给快递后客户搬家，应该怎么请求改派？"
+        ],
+        "unanswerable": [
+          "What redirection fee does ADR-610 charge buyers?",
+          "ADR-610 是否给出了澳洲地址邮编校验规则？"
+        ]
+      }
+    },
+    {
+      "id": "coldpack",
+      "title": "Cooling sleeve packaging",
+      "text": "Packing guide PKG-710 says the insulated cooling sleeve needs one sealed gel pack separated from the product by a cardboard spacer; the pack must not touch the retail carton.",
+      "queries": {
+        "exact": [
+          "PKG-710: what separates the gel pack and product?",
+          "How many sealed gel packs does PKG-710 require?"
+        ],
+        "paraphrase": [
+          "How do we put cold material in the shipment without touching the box?",
+          "What barrier must a picker insert when using the chilled sleeve?"
+        ],
+        "cross_language": [
+          "隔热冷藏套里要放几个密封冰袋？",
+          "冰袋和商品之间用什么隔开，能直接接触零售盒吗？"
+        ],
+        "unanswerable": [
+          "What is the target core temperature under PKG-710?",
+          "PKG-710 要求冷冻冰袋多少分钟？"
+        ]
+      }
+    },
+    {
+      "id": "fragile",
+      "title": "Glassware packaging stations",
+      "text": "Packing guide PKG-720 requires molded pulp dividers between glass items and two vertical seals on each outer carton. The carton must pass a shake check before handoff.",
+      "queries": {
+        "exact": [
+          "PKG-720: which dividers separate glass items?",
+          "What check follows the two vertical seals in PKG-720?"
+        ],
+        "paraphrase": [
+          "How should a warehouse stop glasses bumping against each other inside the box?",
+          "What do pickers do after sealing the carton to check the glass shipment?"
+        ],
+        "cross_language": [
+          "玻璃制品之间用什么隔挡包装？",
+          "玻璃件外箱竖向贴两道封条后还要做什么测试？"
+        ],
+        "unanswerable": [
+          "What carton burst pressure is certified under PKG-720?",
+          "PKG-720 是否给出了允许的玻璃跌落高度？"
+        ]
+      }
+    },
+    {
+      "id": "bottle-spec",
+      "title": "Cove bottle lid specification",
+      "text": "The Cove travel bottle SKU COV-BTL-815 uses a twist-lock lid with a removable silicone gasket. To clean the gasket, lift it from the groove and rinse it separately by hand.",
+      "queries": {
+        "exact": [
+          "COV-BTL-815: how is the silicone gasket cleaned?",
+          "What lid type is on the Cove bottle COV-BTL-815?"
+        ],
+        "paraphrase": [
+          "Can the rubber-like seal in the Cove drink bottle be taken out and washed?",
+          "How does the cap on the Cove travel flask lock into place?"
+        ],
+        "cross_language": [
+          "Cove 随行杯的硅胶密封圈怎么拆洗？",
+          "Cove 水壶用的是旋拧锁盖还是按扣盖？"
+        ],
+        "unanswerable": [
+          "What is the overnight heat retention in degrees for COV-BTL-815?",
+          "COV-BTL-815 的杯身是否可以用烤箱消毒？"
+        ]
+      }
+    },
+    {
+      "id": "lamp-spec",
+      "title": "Reed lamp power port",
+      "text": "The Reed table lamp SKU REE-LMP-825 uses a USB-C power port and a 5 V / 2 A wall supply. The USB-C port supplies power only; it does not send audio or data.",
+      "queries": {
+        "exact": [
+          "REE-LMP-825: what power supply is specified?",
+          "Does the USB-C port on REE-LMP-825 send audio or data?"
+        ],
+        "paraphrase": [
+          "Which adapter should I plug into the Reed desk light?",
+          "Can the connector on the Reed lamp carry a digital signal to a computer?"
+        ],
+        "cross_language": [
+          "Reed 台灯应该配多少伏多少安的电源？",
+          "灯上的 USB-C 接口可以传输音频或资料吗？"
+        ],
+        "unanswerable": [
+          "What is the maximum lumen output of REE-LMP-825?",
+          "REE-LMP-825 的可调色温范围是多少？"
+        ]
+      }
+    },
+    {
+      "id": "trail-pack",
+      "title": "Pine trail pack zipper instruction",
+      "text": "The Pine trail pack SKU PIN-PCK-835 has a dual-slider zipper. Store the empty pack with both sliders parked at the lower left so the top panel is flat.",
+      "queries": {
+        "exact": [
+          "PIN-PCK-835: where are the sliders parked for storage?",
+          "What kind of zipper does the Pine trail pack PIN-PCK-835 use?"
+        ],
+        "paraphrase": [
+          "How should I position the pulls before putting my empty Pine backpack away?",
+          "Does the trail bag have one pull or a pair on the zipper?"
+        ],
+        "cross_language": [
+          "松林徒步包空包收纳时，两个拉头要移到哪里？",
+          "Pine 背包使用双拉头还是单拉头拉链？"
+        ],
+        "unanswerable": [
+          "What is the maximum carry load for PIN-PCK-835?",
+          "PIN-PCK-835 的防水等级达到多少？"
+        ]
+      }
+    },
+    {
+      "id": "catalog-hold",
+      "title": "Catalog hold for missing compliance file",
+      "text": "Policy CAT-910 puts a catalog record on hold whenever the required compliance file is missing. The compliance reviewer clears the hold after checking the file; marketing copy generation may continue.",
+      "queries": {
+        "exact": [
+          "CAT-910: who clears a missing-file catalog hold?",
+          "Can marketing copy generation continue when CAT-910 applies?"
+        ],
+        "paraphrase": [
+          "May a product writer prepare text for a listing while evidence is outstanding?",
+          "Who removes a listing freeze after the required certificate is checked?"
+        ],
+        "cross_language": [
+          "合规文件缺失时商品会怎样，谁可以解除冻结？",
+          "商品被暂缓上架期间，还可以生成营销文案吗？"
+        ],
+        "unanswerable": [
+          "What filename convention is prescribed by CAT-910?",
+          "CAT-910 对合规附件设了多大的上传体积上限？"
+        ]
+      }
+    },
+    {
+      "id": "label-approval",
+      "title": "Release of marketplace labels",
+      "text": "Standard CAT-920 requires a second reviewer to approve a marketplace compliance label before it is published. The analyst preparing the draft cannot serve as that second reviewer.",
+      "queries": {
+        "exact": [
+          "CAT-920: who approves the marketplace label?",
+          "Can the draft analyst serve as the second reviewer under CAT-920?"
+        ],
+        "paraphrase": [
+          "May the person who wrote the compliance label sign off on their own text?",
+          "What extra review is required before publishing a label to the marketplace?"
+        ],
+        "cross_language": [
+          "市场平台合规标签发布前需要什么额外审批？",
+          "撰写合规文案的人能自己作为第二审核人吗？"
+        ],
+        "unanswerable": [
+          "Which exact font size does CAT-920 require for the printed label?",
+          "CAT-920 是否指定审核审批有效期？"
+        ]
+      }
+    },
+    {
+      "id": "stock-count",
+      "title": "Cycle count discrepancies",
+      "text": "Inventory instruction INV-1010 requires a second physical count when the first count differs by more than two units. Record both counts before the inventory reviewer decides whether to approve an adjustment.",
+      "queries": {
+        "exact": [
+          "INV-1010: when is a second physical count required?",
+          "Which counts must be recorded before an INV-1010 adjustment?"
+        ],
+        "paraphrase": [
+          "What happens if the shelf count misses the system quantity by three pieces?",
+          "Can inventory accept a stock correction after only one inconsistent tally?"
+        ],
+        "cross_language": [
+          "盘点发现账实相差三件，是否需要再数一次？",
+          "库存审核员调整库存前需要看到哪两次盘点记录？"
+        ],
+        "unanswerable": [
+          "Which handheld scanner model is mandated for INV-1010?",
+          "INV-1010 是否规定月末盘点停工几小时？"
+        ]
+      }
+    },
+    {
+      "id": "stock-buffer",
+      "title": "Reserved stock for replacement orders",
+      "text": "Inventory instruction INV-1020 reserves six units of the affected SKU for replacement orders. Allocation to regular sales excludes those six units until the reviewer changes the reserve.",
+      "queries": {
+        "exact": [
+          "INV-1020: how many units are reserved for replacements?",
+          "Do INV-1020 reserved units count toward regular sales allocation?"
+        ],
+        "paraphrase": [
+          "How many pieces should we hold back to replace faulty orders?",
+          "Can ordinary customer orders consume the inventory set aside for swaps?"
+        ],
+        "cross_language": [
+          "这个商品要为补发订单保留几件库存？",
+          "普通销售的可用量包含换货预留量吗？"
+        ],
+        "unanswerable": [
+          "Which future date automatically releases the INV-1020 reserve?",
+          "INV-1020 指定了哪一个库区货架存放预留库存？"
+        ]
+      }
+    },
+    {
+      "id": "payment-duplicate",
+      "title": "Duplicate charge triage",
+      "text": "Payment workflow PAY-1110 asks for the order number and the two processor transaction references when a duplicate charge is suspected. Never ask the buyer to send their full card number.",
+      "queries": {
+        "exact": [
+          "PAY-1110: which references are needed for a duplicate charge?",
+          "What card detail must not be requested under PAY-1110?"
+        ],
+        "paraphrase": [
+          "My card was debited twice; which payment identifiers should I give support?",
+          "How can the agent investigate a possible double payment without collecting card data?"
+        ],
+        "cross_language": [
+          "客户说被扣款两次，要收集哪些交易参考号？",
+          "处理疑似重复扣款时能要求买家发完整卡号吗？"
+        ],
+        "unanswerable": [
+          "What bank interchange rate does PAY-1110 state?",
+          "PAY-1110 允许查询持卡人的银行余额吗？"
+        ]
+      }
+    },
+    {
+      "id": "voucher",
+      "title": "Expired discount voucher procedure",
+      "text": "Merchandising procedure VCH-1120 says expired discount vouchers may be checked against the campaign end timestamp. Support may document the issue, but a new code requires approval from the campaign owner.",
+      "queries": {
+        "exact": [
+          "VCH-1120: who approves a substitute discount code?",
+          "What timestamp is checked under VCH-1120?"
+        ],
+        "paraphrase": [
+          "If my promo coupon stops working, can customer service issue another one?",
+          "Which time should staff look up before responding to a complaint about an expired promotion?"
+        ],
+        "cross_language": [
+          "优惠券过期时应该先核对活动的哪个时间？",
+          "要给过期券重新发一个码，谁来审批？"
+        ],
+        "unanswerable": [
+          "What is the maximum percentage off allowed by VCH-1120?",
+          "VCH-1120 有没有提供下一次促销的日程？"
+        ]
+      }
+    },
+    {
+      "id": "handoff-abuse",
+      "title": "Threatening-message escalation",
+      "text": "Support playbook CS-1210 says threatening language must be handed to the duty lead. Preserve a redacted excerpt and stop the automated reply until the lead reviews the case.",
+      "queries": {
+        "exact": [
+          "CS-1210: who reviews a threatening message?",
+          "What record should be preserved under CS-1210?"
+        ],
+        "paraphrase": [
+          "What should the bot do if a message sounds threatening?",
+          "Should an agent keep a sanitized copy before handing off abusive threats?"
+        ],
+        "cross_language": [
+          "收到带威胁的客户消息要交给谁，机器人还能继续回吗？",
+          "升级威胁类消息时应保留怎样的片段？"
+        ],
+        "unanswerable": [
+          "What police contact number does CS-1210 publish?",
+          "CS-1210 指定了值班主管的私人电话吗？"
+        ]
+      }
+    },
+    {
+      "id": "handoff-privacy",
+      "title": "Identity-document exposure escalation",
+      "text": "Support playbook CS-1220 says an accidentally attached identity document must be sent to the privacy reviewer after masking all visible numbers. Do not include the document in a routine support reply.",
+      "queries": {
+        "exact": [
+          "CS-1220: whose review follows identity-document exposure?",
+          "Which content must be masked under CS-1220?"
+        ],
+        "paraphrase": [
+          "A buyer accidentally attached an ID; what should customer service do with it?",
+          "Should an accidentally shared identity document be included in a normal support response?"
+        ],
+        "cross_language": [
+          "客户误发了身份证件，遮盖号码后交给哪个角色？",
+          "普通客服回复里能带上客户误上传的证件吗？"
+        ],
+        "unanswerable": [
+          "What exact deletion period applies to CS-1220 attachments?",
+          "CS-1220 具体规定了哪种图像马赛克算法？"
+        ]
+      }
+    },
+    {
+      "id": "report-fx",
+      "title": "Daily report currency reconciliation",
+      "text": "Daily report procedure RPT-1310 stores the exchange-rate snapshot identifier and the reporting date with each consolidated total. If the snapshot is unavailable, flag that total as incomplete.",
+      "queries": {
+        "exact": [
+          "RPT-1310: what accompanies a consolidated currency total?",
+          "What happens if the snapshot is unavailable under RPT-1310?"
+        ],
+        "paraphrase": [
+          "Which evidence must be kept alongside a combined total across currencies?",
+          "How should the system report a total when it cannot find the day's conversion snapshot?"
+        ],
+        "cross_language": [
+          "多币种汇总的合计要一起存哪些汇率证据？",
+          "找不到汇率快照时日报合计应如何标记？"
+        ],
+        "unanswerable": [
+          "Which bank's live FX endpoint is mandated by RPT-1310?",
+          "RPT-1310 设置了汇率波动超过多少就停报吗？"
+        ]
+      }
+    },
+    {
+      "id": "report-retry",
+      "title": "Daily report retry routing",
+      "text": "Daily report procedure RPT-1320 allows the dispatcher to retry delivery from the saved report. It reuses the original report identifier and leaves translated copy unchanged.",
+      "queries": {
+        "exact": [
+          "RPT-1320: what identifier is reused on retry?",
+          "Does RPT-1320 alter the translated copy during a retry?"
+        ],
+        "paraphrase": [
+          "When the daily brief fails to send, do we need to regenerate the text?",
+          "Which existing record should the automation use to send a failed report again?"
+        ],
+        "cross_language": [
+          "日报发送失败重试时应该保留哪个标识？",
+          "重新分发已保存日报会修改译文吗？"
+        ],
+        "unanswerable": [
+          "What is the retry limit per hour set by RPT-1320?",
+          "RPT-1320 支持哪些短信网关供应商？"
+        ]
+      }
+    },
+    {
+      "id": "replacement-part",
+      "title": "Spare straw compatibility",
+      "text": "Parts guide PRT-1410 specifies that spare straw STR-46 fits only the Cove Junior bottle. The similarly named Cove travel bottle uses its own twist-lock lid and does not accept STR-46.",
+      "queries": {
+        "exact": [
+          "STR-46 compatibility in PRT-1410: which bottle fits?",
+          "Can STR-46 be used on the Cove travel bottle per PRT-1410?"
+        ],
+        "paraphrase": [
+          "Will the little Cove bottle's spare drinking tube work on the full-size travel one?",
+          "Which version of the Cove bottle uses the replacement straw?"
+        ],
+        "cross_language": [
+          "STR-46 备件吸管只适配 Cove 哪一款水瓶？",
+          "Cove 随行款能装 Junior 的替换吸管吗？"
+        ],
+        "unanswerable": [
+          "What is the diameter in millimeters of STR-46 in PRT-1410?",
+          "PRT-1410 提供了 STR-46 的食品接触检测编号吗？"
+        ]
+      }
+    }
+  ]
+}

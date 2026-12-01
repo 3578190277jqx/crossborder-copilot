@@ -26,6 +26,7 @@ class SearchKBRequest(BaseModel):
     kb_id: str | None = None
     doc_category: str | None = None
     top_k: int = 5
+    rerank: bool = False
 
 
 @router.get("/bases")
@@ -165,6 +166,7 @@ async def search_knowledge(
         doc_category=body.doc_category,
         top_k=body.top_k,
         with_meta=True,
+        rerank=body.rerank,
     )
     # retrieval_meta exposes whether dense retrieval actually ran. Without it, a silent
     # fallback to lexical-only search looks identical to a healthy semantic search.

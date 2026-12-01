@@ -34,10 +34,10 @@ import {
 } from "../components/ui";
 
 const PUBLISH_LABEL: Record<string, string> = {
-  delivered: "已上架（平台已接受）",
+  delivered: "平台已确认接收",
   not_configured: "未配置（未发送任何请求）",
   rejected: "平台校验未通过（未发送）",
-  failed: "平台拒绝 / 网络失败",
+  failed: "未确认执行结果",
   exported_file_only: "仅本地文件产物",
 };
 
@@ -580,11 +580,13 @@ export function ProductsPage() {
       <Modal
         open={publishFor !== null}
         title={publishFor ? `上架到渠道 · ${publishFor.sku}` : "上架"}
-        onClose={() => setPublishFor(null)}
+        onClose={() => {
+          if (!publishBusy) setPublishFor(null);
+        }}
         wide
         footer={
           <>
-            <Button variant="secondary" onClick={() => setPublishFor(null)}>
+            <Button variant="secondary" disabled={publishBusy} onClick={() => setPublishFor(null)}>
               关闭
             </Button>
             <Button variant="secondary" loading={publishBusy} onClick={() => void doPublish(true)}>
@@ -599,9 +601,17 @@ export function ProductsPage() {
         <div className="space-y-4 text-sm">
           <Field
             label="目标渠道"
-            hint="未配置凭据的渠道仍可选：这样会留下一条 not_configured 审计记录，而不是静默跳过。"
+            hint="预览不会写入审计。执行时若缺少凭据，系统会记录未配置。"
           >
-            <Select value={publishChannel} onChange={(e) => setPublishChannel(e.target.value)}>
+            <Select
+              value={publishChannel}
+              disabled={publishBusy}
+              onChange={(e) => {
+                setPublishChannel(e.target.value);
+                setPublishResult(null);
+                setPublishError("");
+              }}
+            >
               {channels.map((c) => (
                 <option key={c.channel} value={c.channel}>
                   {c.label}
@@ -651,7 +661,7 @@ export function ProductsPage() {
                   ) : null}
                 </>
               ) : (
-                <p className="text-slate-600">dry run：以下请求未被发送，也不会写入审计记录。</p>
+                <p className="text-slate-600">预览未发送请求，也未写入审计记录。</p>
               )}
               {publishResult.preview ? (
                 <pre className="mt-2 max-h-56 overflow-auto rounded bg-white p-2 text-[11px] text-slate-700">

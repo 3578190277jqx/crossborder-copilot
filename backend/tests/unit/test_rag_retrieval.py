@@ -82,6 +82,30 @@ def test_minmax_constant_input_is_not_a_division_by_zero():
     assert rs._minmax([2.0, 2.0]) == [1.0, 1.0]
 
 
+def test_rerank_promotes_exact_code_without_changing_base_scores():
+    candidates = [
+        {"chunk_id": "similar", "score": 0.79, "content": "Parcel acceptance scan starts transit. SHP-DE-416."},
+        {"chunk_id": "right", "score": 0.72, "content": "SHP-DE-415. Transit starts at the carrier acceptance scan."},
+    ]
+    hits = rs.rerank_retrieved_candidates("SHP-DE-415 carrier acceptance scan", candidates)
+
+    assert [hit["chunk_id"] for hit in hits] == ["right", "similar"]
+    assert hits[0]["score"] == 0.72
+    assert hits[0]["rerank_score"] > hits[1]["rerank_score"]
+    assert all("rerank_score" not in candidate for candidate in candidates)
+
+
+def test_rerank_preserves_order_without_evidence():
+    candidates = [
+        {"chunk_id": "first", "score": 0.6, "content": "Carrier route allowance"},
+        {"chunk_id": "second", "score": 0.6, "content": "Returns policy"},
+    ]
+    hits = rs.rerank_retrieved_candidates("偏远岛屿需要多等几天？", candidates)
+
+    assert [hit["chunk_id"] for hit in hits] == ["first", "second"]
+    assert [hit["rerank_score"] for hit in hits] == [0.6, 0.6]
+
+
 # ---------------------------------------------------------------- degradation reporting
 
 
@@ -164,3 +188,28 @@ def test_retrieval_meta_marks_embedding_failure(db_session, monkeypatch):
     assert meta["degraded"] is True
     assert "嵌入服务不可用" in (meta["degraded_reason"] or "")
     assert results, "an embedding outage must not zero out retrieval"
+
+
+def test_opt_in_rerank_cannot_read_another_tenants_document(kb_with_dim_mismatch, monkeypatch):
+    db, tenant_id, document_id = kb_with_dim_mismatch
+    outsider = Tenant(name="Other evaluation tenant", slug="rag-rerank-outside", data_mode="simulated")
+    db.add(outsider)
+    db.flush()
+    doc = db.get(KnowledgeDocument, document_id)
+    original_tenant_id = doc.tenant_id
+    doc.tenant_id = outsider.id  # Exercise a join with inconsistent document ownership.
+    db.flush()
+
+    async def fake_embed_texts(**kwargs):
+        return [[0.1] * 8], "fake:8"
+
+    monkeypatch.setattr(rs.llm_gateway, "embed_texts", fake_embed_texts)
+    try:
+        hits, meta = asyncio.run(rs.retrieve_knowledge(
+            db, tenant_id=tenant_id, query="Mismatched Dim Doc", top_k=5, with_meta=True, rerank=True,
+        ))
+        assert hits and all(hit["document_id"] != document_id for hit in hits)
+        assert meta["reranker"] == "phrase_identifier"
+    finally:
+        doc.tenant_id = original_tenant_id
+        db.flush()

@@ -15,6 +15,25 @@ from sqlalchemy.orm import Session
 from app.llm.gateway import llm_gateway
 from app.models.knowledge import KnowledgeBase, KnowledgeChunk, KnowledgeDocument
 
+RERANK_CANDIDATE_K = 12
+_EVIDENCE_WORD = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
+
+
+def rerank_retrieved_candidates(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rescore scoped candidates using literal identifiers and ordered word pairs."""
+    words = _EVIDENCE_WORD.findall(query.casefold())
+    phrases = set(zip(words, words[1:]))
+    identifiers = {word for word in words if any(char.isdigit() for char in word) and any(char.isalpha() for char in word)}
+
+    reranked = []
+    for candidate in candidates:
+        evidence = _EVIDENCE_WORD.findall(candidate["content"].casefold())
+        identifier_coverage = len(identifiers.intersection(evidence)) / max(1, len(identifiers))
+        phrase_coverage = len(phrases.intersection(zip(evidence, evidence[1:]))) / max(1, len(phrases))
+        score = candidate["score"] + 0.16 * identifier_coverage + 0.12 * phrase_coverage
+        reranked.append({**candidate, "rerank_score": round(score, 4)})
+    return sorted(reranked, key=lambda candidate: candidate["rerank_score"], reverse=True)
+
 
 def extract_text_from_bytes(file_bytes: bytes, filename: str) -> tuple[str, str]:
     lower = filename.lower()
@@ -320,6 +339,7 @@ async def retrieve_knowledge(
     override_embed_provider: str | None = None,
     with_meta: bool = False,
     vector_weight: float | None = None,
+    rerank: bool = False,
 ) -> list[dict[str, Any]] | tuple[list[dict[str, Any]], dict[str, Any]]:
     """Strict tenant-isolated hybrid retrieval: dense cosine + BM25, min-max fused.
 
@@ -335,12 +355,15 @@ async def retrieve_knowledge(
     stmt = (
         select(KnowledgeChunk, KnowledgeDocument)
         .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
-        .where(KnowledgeChunk.tenant_id == tenant_id)
+        .where(KnowledgeChunk.tenant_id == tenant_id, KnowledgeDocument.tenant_id == tenant_id)
     )
     if shop_id:
-        stmt = stmt.where((KnowledgeChunk.shop_id == shop_id) | (KnowledgeChunk.shop_id.is_(None)))
+        stmt = stmt.where(
+            (KnowledgeChunk.shop_id == shop_id) | KnowledgeChunk.shop_id.is_(None),
+            (KnowledgeDocument.shop_id == shop_id) | KnowledgeDocument.shop_id.is_(None),
+        )
     if kb_id:
-        stmt = stmt.where(KnowledgeChunk.kb_id == kb_id)
+        stmt = stmt.where(KnowledgeChunk.kb_id == kb_id, KnowledgeDocument.kb_id == kb_id)
     if doc_category:
         stmt = stmt.where(KnowledgeDocument.doc_category == doc_category)
 
@@ -362,6 +385,8 @@ async def retrieve_knowledge(
         "candidate_chunks": len(rows),
         "dim_mismatch_chunks": 0,
     }
+    if rerank:
+        meta.update({"reranker": "phrase_identifier", "rerank_candidate_count": min(len(rows), max(top_k, RERANK_CANDIDATE_K))})
     if not rows:
         return ([], meta) if with_meta else []
 
@@ -447,6 +472,8 @@ async def retrieve_knowledge(
         )
 
     scored.sort(key=lambda x: x["score"], reverse=True)
+    if rerank:
+        scored = rerank_retrieved_candidates(query, scored[:max(top_k, RERANK_CANDIDATE_K)])
     top = scored[:top_k]
     if with_meta:
         return top, meta

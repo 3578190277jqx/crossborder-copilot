@@ -8,8 +8,8 @@ Status vocabulary (never mix these up):
   exported_file_only  local CSV/JSON artifact written; no external system involved
   not_configured      required credentials are absent - nothing was sent
   rejected            platform validation failed before sending (title too long, price <= 0…)
-  delivered           marketplace returned 2xx
-  failed              request was sent and the marketplace refused it, or the network failed
+  delivered           marketplace returned 2xx with an identifier for the accepted operation
+  failed              transport failed or the response did not confirm acceptance
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from app.services.listing_mapper import (
     CHANNELS,
     build_publish_request,
     extract_external_id,
+    listing_preview,
     required_options,
 )
 from app.services.product_service import export_approved_product
@@ -103,7 +104,7 @@ def channel_status() -> list[dict[str, Any]]:
                 "configured": not missing,
                 "missing": missing,
                 "note": (
-                    "已配置凭据，可向平台发起真实请求"
+                    "已配置凭据，执行前仍需验证渠道支持此商品"
                     if not missing
                     else f"NOT_CONFIGURED：缺少 {', '.join(missing)}，绝不会假装上架成功"
                 ),
@@ -283,7 +284,11 @@ def publish_listing(
                 "publish": None,
                 "skipped": False,
                 "reason": "not_configured",
-                "preview": {"channel": channel, "missing": missing, "note": "缺凭据，真实执行时不会发送任何请求"},
+                "preview": {
+                    **listing_preview(channel, payload),
+                    "missing": missing,
+                    "note": "缺凭据，真实执行时不会发送任何请求",
+                },
             }
         rec = _record(
             db,
@@ -303,7 +308,7 @@ def publish_listing(
                 "publish": None,
                 "skipped": False,
                 "reason": "rejected",
-                "preview": {"channel": channel, "errors": errors},
+                "preview": {**listing_preview(channel, payload), "errors": errors},
             }
         rec = _record(
             db,
@@ -363,6 +368,21 @@ def publish_listing(
             external_id = extract_external_id(resp.json(), request.external_id_path) or ""
         except Exception:  # noqa: BLE001 - non-JSON 2xx responses exist
             external_id = ""
+        if not external_id:
+            rec = _record(
+                db,
+                tenant_id=tenant_id,
+                product=product,
+                channel=channel,
+                status=FAILED,
+                actor_id=actor_id,
+                http_status=resp.status_code,
+                error_message="平台返回 2xx，但没有返回可核对的编号。请在平台后台确认执行结果。",
+                attempts=attempts,
+                request_json=audit_request,
+                response_excerpt=excerpt,
+            )
+            return {"publish": serialize_export(rec), "skipped": False, "reason": "unconfirmed_response"}
         product.status = "exported"
         rec = _record(
             db,

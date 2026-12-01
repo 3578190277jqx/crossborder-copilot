@@ -161,6 +161,7 @@
 ### 6.3 `POST /api/v1/products/import`
 - 请求体：`items: ImportProductItem[]`（必填）、`shop_id: string | null = null`、`data_origin: string = "manual_import"`
 - `ImportProductItem`：`sku: string`★、`source_title: string`★、`base_price: number`★、`source_description: string = ""`、`category: string = "General"`、`brand: string = ""`、`cost_amount: number = 0.0`、`currency: string = "USD"`、`weight_kg: number = 0.5`、`stock_qty: number = 50`、`target_platform: string = "shopify"`、`target_languages: string[] = ["en","de","ja"]`
+- 还可提供 `images: string[]`（首项为主图）、`variants: object[]` 和 `attributes: object`。变体字段为 `sku`、`option_name`、`option_value`，可带 `price`、`stock_qty` 和 `weight_kg`。同名 `attributes.images` / `attributes.variants` 优先。导入数据可在商品详情的 `attributes` 中读取。
 - 响应：`imported_count: number`、`rejected_count: number`、`created: Array<{ id: string, sku: string }>`、`rejected: Array<{ sku: string, errors: string[] }>`
 ### 6.4 `POST /api/v1/products/import-file`（multipart/form-data）
 - 表单字段：`file: UploadFile`（必填）、`shop_id: string = ""`
@@ -187,10 +188,10 @@
 - `delivery_status` 取值与含义：
   - `exported_file_only` — 写出本地 CSV/JSON，未接触任何外部系统
   - `not_configured` — 缺凭据，**未发送任何请求**（`http_status` 为 `null`）
-  - `rejected` — 平台字段校验未通过（标题超长、售价 ≤ 0、缺 SKU…），**未发送**
-  - `delivered` — 平台返回 2xx，`external_id` 为平台商品 id
-  - `failed` — 已发送但平台拒绝（附 `http_status` 与平台原文）或网络异常
-- `dry_run: true` **任何渠道都不写审计行、不发请求**，只返回 `preview`（`reason` 为 `dry_run` 或 `not_configured`/`rejected` 并带缺失项/错误列表）。
+  - `rejected` — 字段校验未通过或渠道当前缺少此商品类型需要的映射流程，**未发送**。
+  - `delivered` — 平台返回 2xx 和可核对编号。Shopify 响应指向草稿商品。
+  - `failed` — 网络异常、平台拒绝或 2xx 缺少可核对编号。2xx 缺编号时 `reason=unconfirmed_response`，保留 HTTP 状态。
+- `dry_run: true` **不写审计行、不发请求**。可组装请求时预览脱敏请求。缺凭据或映射被拒时，`preview.listing` 显示商品 SKU、图片、变体和数据来源，`preview.limitations` 显示渠道缺少的步骤。
 - 幂等：同一商品同一渠道已有 `delivered` 记录时返回 `skipped: true` 与原因；`force: true` 才会重推。
 - 门禁：商品状态不是 `approved`/`exported` → **403** `商品 'X' 当前状态 'Y'，必须先通过人工审批才能上架`
 - 未知渠道 → **400** `未知渠道 'temu'，可选：csv_file, shopify, amazon_sp_api, tiktok_shop, ebay`
@@ -306,7 +307,8 @@
   5. `language: string = "multi"`
 - 响应：`id: string`、`title: string`、`chunk_count: number`、`status: string`、`embedding_model: string`
 ### 9.6 `POST /api/v1/knowledge/search`
-- 请求体：`query: string`★、`kb_id: string | null = null`、`doc_category: string | null = null`、`top_k: number = 5`
+- 请求体：`query: string`★、`kb_id: string | null = null`、`doc_category: string | null = null`、`top_k: number = 5`、`rerank: boolean = false`。
+- 显式传入 `rerank: true` 可对已过滤的前 `max(top_k, 12)` 个候选按短语与编码重排。命中保留原 `score` 和新增的 `rerank_score`，`retrieval_meta` 返回 `reranker` 与 `rerank_candidate_count`。
 - 响应：`query: string`、`hit_count: number`、`hits: Hit[]`、`retrieval_meta: RetrievalMeta`
 - `Hit`：`chunk_id: string`、`document_id: string`、`doc_title: string`、`doc_category: string`、`file_name: string`、`chunk_index: number`、`citation_tag: string`、`score: number`（0..1 融合分）、`vector_score: number`（原始余弦）、`lexical_score: number`（原始 BM25，非 0..1）、`embedding_model: string`、`content: string`
 - `RetrievalMeta`：`retrieval_mode: "hybrid_vector" | "lexical_only"`、`embedding_model: string`、`vector_dim: number`、`degraded: boolean`、`degraded_reason: string | null`、`vector_weight: number`、`bm25_weight: number`、`candidate_chunks: number`、`dim_mismatch_chunks: number`
