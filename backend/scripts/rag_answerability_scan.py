@@ -41,11 +41,13 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[idx]
 
 
-async def collect() -> tuple[list[dict], list[dict]]:
+async def collect() -> tuple[list[dict], list[dict], dict[str, int]]:
     spec = json.loads(DATASET.read_text(encoding="utf-8"))
     engine = create_engine("sqlite+pysqlite:///:memory:")
     answerable: list[dict] = []
     unanswerable: list[dict] = []
+    # Anything that changes a denominator is counted, never skipped silently.
+    stats = {"no_hits": 0, "degraded": 0, "dim_mismatch": 0, "missing_vector": 0, "total": 0}
     try:
         Base.metadata.create_all(engine)
         with Session(engine) as db:
@@ -64,17 +66,28 @@ async def collect() -> tuple[list[dict], list[dict]]:
             for document in spec["documents"]:
                 for group in GROUPS:
                     for index, query in enumerate(document["queries"][group], 1):
-                        hits, _meta = await retrieve_knowledge(
+                        stats["total"] += 1
+                        hits, meta = await retrieve_knowledge(
                             db, tenant_id=tenant.id, kb_id=kb.id, query=query, top_k=RERANK_CANDIDATE_K,
                             override_embed_provider="ollama", with_meta=True,
                         )
+                        if meta.get("degraded"):
+                            # A degraded run means the dense channel did not participate, so the
+                            # fused score is lexical only and not comparable with the rest.
+                            stats["degraded"] += 1
+                        if meta.get("dim_mismatch_chunks"):
+                            stats["dim_mismatch"] += 1
                         if not hits:
+                            stats["no_hits"] += 1
                             continue
+                        raw_vector = hits[0].get("vector_score")
+                        if raw_vector is None:
+                            stats["missing_vector"] += 1
                         row = {
                             "id": f"{document['id']}:{group}:{index}",
                             "group": group,
                             "score": float(hits[0]["score"]),
-                            "vector_score": float(hits[0].get("vector_score") or 0.0),
+                            "vector_score": float(raw_vector) if raw_vector is not None else None,
                             "top1": hits[0]["file_name"],
                             "expected": f"{document['id']}.md",
                             "margin": round(float(hits[0]["score"]) - float(hits[1]["score"]), 4) if len(hits) > 1 else 0.0,
@@ -82,7 +95,7 @@ async def collect() -> tuple[list[dict], list[dict]]:
                         (unanswerable if group == "unanswerable" else answerable).append(row)
     finally:
         engine.dispose()
-    return answerable, unanswerable
+    return answerable, unanswerable, stats
 
 
 def describe(name: str, values: list[float]) -> str:
@@ -95,12 +108,26 @@ def describe(name: str, values: list[float]) -> str:
 
 
 def main() -> int:
-    answerable, unanswerable = asyncio.run(collect())
-    print(f"answerable cases: {len(answerable)} | unanswerable cases: {len(unanswerable)}\n")
+    answerable, unanswerable, stats = asyncio.run(collect())
+    print(f"answerable cases: {len(answerable)} | unanswerable cases: {len(unanswerable)}")
+    print(f"scanned: {stats['total']} queries | no candidates: {stats['no_hits']} | "
+          f"degraded runs: {stats['degraded']} | dim mismatch: {stats['dim_mismatch']} | "
+          f"missing vector_score: {stats['missing_vector']}")
+    accounted = len(answerable) + len(unanswerable) + stats["no_hits"]
+    if accounted != stats["total"]:
+        print(f"WARNING: {stats['total'] - accounted} queries were neither scored nor counted")
+    if stats["degraded"] or stats["dim_mismatch"]:
+        print("WARNING: some runs did not use the dense channel, so fused scores are not comparable")
+    if stats["no_hits"]:
+        print("WARNING: queries with no candidates are excluded from both groups above")
+    print()
     ans_scores = [row["score"] for row in answerable]
     unans_scores = [row["score"] for row in unanswerable]
-    ans_vec = [row["vector_score"] for row in answerable]
-    unans_vec = [row["vector_score"] for row in unanswerable]
+    ans_vec = [row["vector_score"] for row in answerable if row["vector_score"] is not None]
+    unans_vec = [row["vector_score"] for row in unanswerable if row["vector_score"] is not None]
+    if len(ans_vec) != len(answerable) or len(unans_vec) != len(unanswerable):
+        print(f"WARNING: cosine scan uses {len(ans_vec)}/{len(answerable)} answerable and "
+              f"{len(unans_vec)}/{len(unanswerable)} unanswerable rows (missing vector_score)\n")
 
     print("-- fused score (`score`) --")
     print(describe("answerable  ", ans_scores))
