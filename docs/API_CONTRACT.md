@@ -189,8 +189,11 @@
   - `exported_file_only` — 写出本地 CSV/JSON，未接触任何外部系统
   - `not_configured` — 缺凭据，**未发送任何请求**（`http_status` 为 `null`）
   - `rejected` — 字段校验未通过或渠道当前缺少此商品类型需要的映射流程，**未发送**。
-  - `delivered` — 平台返回 2xx 和可核对编号。Shopify 响应指向草稿商品。
-  - `failed` — 网络异常、平台拒绝或 2xx 缺少可核对编号。2xx 缺编号时 `reason=unconfirmed_response`，保留 HTTP 状态。
+  - `delivered` — 平台返回 2xx、其**业务状态未表示拒绝**，且带回可核对编号。Shopify 响应指向草稿商品。
+  - `failed` — 网络异常、平台业务状态为拒绝、或响应无法确认送达。三种情况的 `reason` 分别为 `network_error` / `platform_rejected` / `unconfirmed_response`，均保留 `http_status`。
+- 2xx 不等于送达：Amazon Listings Items 在拒绝时会返回 `200 {"sku": ..., "status": "INVALID", "issues": [...]}`。此时 `delivery_status=failed`、`reason=platform_rejected`、`external_id` 为空串，`error_message` 会带上平台自己的 `issues[].code` 与 `message`；商品状态**不会**推进为 `exported`。
+- Amazon 的业务状态是判定依据：`status` ∈ `ACCEPTED`/`VALID`/`SUCCESS`/`OK`/`PUBLISHED`/`ACTIVE` 视为接受；∈ `INVALID`/`REJECTED`/`FAILED`/`ERROR`/`DENIED`/`CANCELLED` 视为拒绝；缺失或未识别时按未确认处理（`reason=unconfirmed_response`），即使响应里带了 SKU 也不记 `delivered`。
+- 业务状态为接受但缺编号时 `reason=accepted_without_identifier`，仍记 `failed`，需人工到平台后台核对。
 - `dry_run: true` **不写审计行、不发请求**。可组装请求时预览脱敏请求。缺凭据或映射被拒时，`preview.listing` 显示商品 SKU、图片、变体和数据来源，`preview.limitations` 显示渠道缺少的步骤。
 - 幂等：同一商品同一渠道已有 `delivered` 记录时返回 `skipped: true` 与原因；`force: true` 才会重推。
 - 门禁：商品状态不是 `approved`/`exported` → **403** `商品 'X' 当前状态 'Y'，必须先通过人工审批才能上架`

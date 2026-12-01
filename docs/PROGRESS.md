@@ -644,3 +644,61 @@ Compose 侧补齐了此前未能独立复跑的一项：新建一次性空库后
 - 可行路径有二，都需要产品决策：一是加独立的可回答性判定（小分类器或一次 LLM 判定），阈值可以不完美但判定本身能看上下文；二是**接受"检索必有结果"**，在接口与 UI 上把语义降级为「未找到直接依据，以下为可能相关的文档」，禁止模型把候选当作依据直接断言。
 - 现状不改检索行为，`scripts/rag_answerability_scan.py` 可随时重跑复核。
 - 计时口径差异留档：`docs/EVALUATION.md` 记录基础检索 P50 为 42.343 ms，本机复验 `rag_benchmark.py` 输出 `p50_ms=337.78`。差异出现在嵌入调用路径而非检索逻辑，同一台机器上两次测量的网络栈不同（容器内对宿主 Ollama 与本机 HTTP），引用时需注明口径。
+
+## 2026-12-01 — Amazon 200 + INVALID 被记成送达的修复
+
+### 缺陷
+
+`publish_listing` 的 2xx 分支只判断「响应里能否取到 `external_id`」。Amazon 映射的
+`external_id_path=("sku",)`，而 Amazon Listings Items 在拒绝时同样返回 SKU：
+
+```json
+200 {"sku": "CB-P2-BOTTLE", "status": "INVALID", "submissionId": "...",
+     "issues": [{"code": "90220", "message": "Invalid value for list_price", ...}]}
+```
+
+于是「平台明确拒绝」被写成 `delivery_status=delivered`、`external_id=<sku>`，并把商品推进为
+`exported`。运营看到的是「平台已确认接收」，实际商品根本没上架。
+
+### 修复
+
+- 新增 `interpret_publish_outcome(channel, payload)`，把 2xx 响应体归为 `accepted` /
+  `rejected` / `unknown` 三类。只对带文档化业务状态的渠道（当前为 `amazon_sp_api`）下判断，
+  其他渠道返回 `unknown` 并沿用原有按编号判断的行为。
+- `status` 取值分两个集合：拒绝 `INVALID`/`REJECTED`/`FAILED`/`ERROR`/`DENIED`/`CANCELLED`，
+  接受 `ACCEPTED`/`VALID`/`SUCCESS`/`OK`/`PUBLISHED`/`ACTIVE`。未识别的值落进 `unknown`，
+  不做猜测。
+- 拒绝时写 `delivery_status=failed`、`reason=platform_rejected`、`external_id=""`，
+  `error_message` 拼接平台自己的 `issues[].code`、`message` 与 `attributeName`（最多 5 条）；
+  商品状态**不推进**。平台的 `response_excerpt` 原样保留。
+- 对 Amazon 而言，送达需要**显式接受**：`unknown` 即使带了 SKU 也记 `failed` +
+  `reason=unconfirmed_response`，并在 `error_message` 里说明缺少可判定的业务状态。这样平台
+  将来新增状态值时不会默认当成成功。
+- 业务状态为接受但没有编号时 `reason=accepted_without_identifier`，仍记 `failed`。
+- 前端 `Products.tsx` 增加 `publishLabel()`：`failed` 且原因文案含「业务状态为拒绝」显示为
+  「平台已拒绝（未上架）」，否则维持「未确认执行结果」。两者运营动作不同——前者改商品，
+  后者去后台核对。
+
+### 回归测试（`tests/unit/test_listing_publish.py`）
+
+新增 4 个，覆盖要求的三种情况加一个边界：
+
+| 测试 | 模拟响应 | 断言 |
+| --- | --- | --- |
+| `test_amazon_200_accepted_is_recorded_as_delivered` | `200 {"sku","status":"ACCEPTED","submissionId"}` | `delivered`、`external_id=sku`、商品 `exported` |
+| `test_amazon_200_invalid_is_a_rejection_not_a_delivery` | `200 {"sku","status":"INVALID","issues":[...]}` | `failed`/`platform_rejected`、`external_id=""`、原因含 `90220` 与 `list_price`、商品仍 `approved` |
+| `test_amazon_200_without_confirming_identifier_is_not_delivered` | `200 {"ok":true}` 与 `200 {"status":"ACCEPTED"}` | 分别为 `unconfirmed_response` 与 `accepted_without_identifier`，均 `failed`，商品仍 `approved` |
+| `test_amazon_unknown_business_state_is_not_silently_delivered` | `200 {"sku","status":"PENDING_REVIEW"}` | `failed`/`unconfirmed_response`，原因含 `PENDING_REVIEW` |
+
+先验证测试有效：把 `listing_publish_service.py` 临时退回到修复前（`git stash push` 单文件），
+同一组测试得到 `3 failed, 1 passed`——失败的是拒绝、缺编号、未知状态三条，通过的正是
+`accepted` 用例，说明修复没有改动正确路径。恢复后全绿。
+
+### 本轮实测
+
+| 项 | 结果 |
+| --- | --- |
+| SQLite 全量 | `131 passed in 45.49s`（原 127 + 新增 4） |
+| PostgreSQL 全量 | `131 passed in 41.60s`（一次性空库，`CROSSBORDER_TEST_POSTGRES_URL`，跑完删库） |
+| 前端 `tsc --noEmit` | 退出 0 |
+| 前端生产构建 | `✓ 2149 modules transformed`、`✓ built in 4.67s`，无大包警告 |

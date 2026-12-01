@@ -8,8 +8,14 @@ Status vocabulary (never mix these up):
   exported_file_only  local CSV/JSON artifact written; no external system involved
   not_configured      required credentials are absent - nothing was sent
   rejected            platform validation failed before sending (title too long, price <= 0…)
-  delivered           marketplace returned 2xx with an identifier for the accepted operation
-  failed              transport failed or the response did not confirm acceptance
+  delivered           marketplace returned 2xx, its own business state did not reject the
+                      submission, and an identifier came back for reconciliation
+  failed              transport failed, the platform refused the submission in its business
+                      state, or the response carried no identifier to confirm acceptance
+
+HTTP 2xx only means the request was received. Amazon answers
+`200 {"sku": ..., "status": "INVALID", "issues": [...]}` when it refuses a listing, so the
+identifier alone must never be read as acceptance.
 """
 
 from __future__ import annotations
@@ -38,6 +44,61 @@ FAILED = "failed"
 EXPORTED_FILE_ONLY = "exported_file_only"
 
 _SENSITIVE_HEADERS = {"x-shopify-access-token", "x-amz-access-token", "authorization", "x-tts-access-token"}
+
+# Business states a platform reports inside a 2xx body. Keeping the two sets separate means an
+# unknown value falls through to "unknown" instead of being guessed into acceptance.
+_REJECTING_STATUS = frozenset({"INVALID", "REJECTED", "FAILED", "ERROR", "DENIED", "CANCELLED"})
+_ACCEPTING_STATUS = frozenset({"ACCEPTED", "VALID", "SUCCESS", "OK", "PUBLISHED", "ACTIVE"})
+
+ACCEPTED = "accepted"
+REFUSED = "rejected"
+UNKNOWN = "unknown"
+
+
+def _amazon_issue_detail(payload: dict[str, Any]) -> str:
+    """Collect the platform's own refusal reasons so the operator sees why it was rejected."""
+    issues = payload.get("issues")
+    if not isinstance(issues, list):
+        return ""
+    parts: list[str] = []
+    for issue in issues[:5]:
+        if not isinstance(issue, dict):
+            continue
+        code = str(issue.get("code") or "").strip()
+        message = str(issue.get("message") or "").strip()
+        attribute = str(issue.get("attributeName") or "").strip()
+        chunk = " ".join(part for part in (code, message) if part)
+        if attribute:
+            chunk = f"{chunk} ({attribute})".strip()
+        if chunk:
+            parts.append(chunk)
+    return "; ".join(parts)
+
+
+def interpret_publish_outcome(channel: str, payload: Any) -> tuple[str, str]:
+    """Decide acceptance from the platform's own business state, not from the HTTP code.
+
+    Returns ("accepted" | "rejected" | "unknown", detail). Only channels whose 2xx body
+    carries a documented business state are judged here; everything else returns "unknown"
+    and keeps the previous identifier-based behaviour.
+    """
+    if not isinstance(payload, dict):
+        return UNKNOWN, ""
+    if channel != "amazon_sp_api":
+        return UNKNOWN, ""
+
+    raw_status = payload.get("status")
+    if raw_status is None:
+        return UNKNOWN, "响应未包含业务状态 status"
+    status = str(raw_status).strip().upper()
+    if not status:
+        return UNKNOWN, "响应包含空的业务状态 status"
+    if status in _REJECTING_STATUS:
+        return REFUSED, _amazon_issue_detail(payload) or f"平台业务状态 {status}"
+    if status in _ACCEPTING_STATUS:
+        return ACCEPTED, status
+    return UNKNOWN, f"未识别的平台业务状态 {status}"
+
 
 CHANNEL_LABELS: dict[str, str] = {
     "csv_file": "CSV/JSON 导出（本地文件）",
@@ -363,12 +424,20 @@ def publish_listing(
 
     excerpt = resp.text[:2000]
     if 200 <= resp.status_code < 300:
+        body: Any = None
+        try:
+            body = resp.json()
+        except Exception:  # noqa: BLE001 - non-JSON 2xx responses exist
+            body = None
         external_id = ""
         try:
-            external_id = extract_external_id(resp.json(), request.external_id_path) or ""
-        except Exception:  # noqa: BLE001 - non-JSON 2xx responses exist
+            external_id = extract_external_id(body, request.external_id_path) or ""
+        except Exception:  # noqa: BLE001 - a malformed body cannot confirm anything
             external_id = ""
-        if not external_id:
+
+        verdict, detail = interpret_publish_outcome(channel, body)
+        if verdict == REFUSED:
+            # 200 + explicit business rejection: the platform refused it, keep its own reason.
             rec = _record(
                 db,
                 tenant_id=tenant_id,
@@ -377,12 +446,50 @@ def publish_listing(
                 status=FAILED,
                 actor_id=actor_id,
                 http_status=resp.status_code,
-                error_message="平台返回 2xx，但没有返回可核对的编号。请在平台后台确认执行结果。",
+                error_message=(
+                    f"平台返回 HTTP {resp.status_code}，但业务状态为拒绝，商品未上架：{detail}"
+                ),
                 attempts=attempts,
                 request_json=audit_request,
                 response_excerpt=excerpt,
             )
-            return {"publish": serialize_export(rec), "skipped": False, "reason": "unconfirmed_response"}
+            return {"publish": serialize_export(rec), "skipped": False, "reason": "platform_rejected"}
+
+        # For a channel that reports a business state, acceptance must be explicit: an
+        # unknown or missing state cannot be reconciled into "delivered".
+        explicit_state_required = channel == "amazon_sp_api"
+        confirmed = bool(external_id) and (verdict == ACCEPTED or not explicit_state_required)
+        if not confirmed:
+            if verdict == ACCEPTED:
+                message = (
+                    f"平台业务状态为 {detail}，但响应里没有可核对的编号。"
+                    "请在平台后台确认执行结果。"
+                )
+                reason = "accepted_without_identifier"
+            elif explicit_state_required:
+                message = (
+                    f"平台返回 HTTP {resp.status_code}，但没有给出可判定的业务状态"
+                    f"（{detail or '缺少 status'}），无法确认是否上架。请在平台后台核对。"
+                )
+                reason = "unconfirmed_response"
+            else:
+                message = "平台返回 2xx，但没有返回可核对的编号。请在平台后台确认执行结果。"
+                reason = "unconfirmed_response"
+            rec = _record(
+                db,
+                tenant_id=tenant_id,
+                product=product,
+                channel=channel,
+                status=FAILED,
+                actor_id=actor_id,
+                http_status=resp.status_code,
+                error_message=message,
+                attempts=attempts,
+                request_json=audit_request,
+                response_excerpt=excerpt,
+            )
+            return {"publish": serialize_export(rec), "skipped": False, "reason": reason}
+
         product.status = "exported"
         rec = _record(
             db,

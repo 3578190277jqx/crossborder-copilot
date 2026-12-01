@@ -41,6 +41,16 @@ const PUBLISH_LABEL: Record<string, string> = {
   exported_file_only: "仅本地文件产物",
 };
 
+// The backend records a platform's explicit business rejection under `failed` as well, and the
+// two need different operator actions: a rejection means fix the listing, an unconfirmed
+// response means check the seller console. Tell them apart by the reason the backend stored.
+function publishLabel(status: string, errorMessage?: string): string | undefined {
+  if (status === "failed" && (errorMessage ?? "").includes("业务状态为拒绝")) {
+    return "平台已拒绝（未上架）";
+  }
+  return PUBLISH_LABEL[status];
+}
+
 const VERDICT_LABEL: Record<string, string> = {
   ok: "凭据可用",
   not_configured: "未配置",
@@ -246,7 +256,7 @@ export function ProductsPage() {
       setPublishResult(res);
       if (dryRun) return;
       const status = res.publish?.delivery_status ?? "";
-      const label = PUBLISH_LABEL[status] ?? status;
+      const label = publishLabel(status, res.publish?.error_message) ?? status;
       if (status === "delivered") {
         toast.push("success", `已推送到 ${publishChannel}：${label}`);
       } else if (status === "exported_file_only") {
@@ -631,7 +641,7 @@ export function ProductsPage() {
                     <Badge
                       value={publishResult.publish.delivery_status}
                       label={
-                        PUBLISH_LABEL[publishResult.publish.delivery_status] ??
+                        publishLabel(publishResult.publish.delivery_status, publishResult.publish.error_message) ??
                         statusLabel(publishResult.publish.delivery_status)
                       }
                     />
@@ -692,7 +702,7 @@ export function ProductsPage() {
                       <span className="font-medium">{e.channel_label}</span>
                       <Badge
                         value={e.delivery_status}
-                        label={PUBLISH_LABEL[e.delivery_status] ?? statusLabel(e.delivery_status)}
+                        label={publishLabel(e.delivery_status, e.error_message) ?? statusLabel(e.delivery_status)}
                       />
                       {e.http_status ? <span className="font-mono">HTTP {e.http_status}</span> : null}
                       {e.external_id ? <span className="font-mono">id={e.external_id}</span> : null}
