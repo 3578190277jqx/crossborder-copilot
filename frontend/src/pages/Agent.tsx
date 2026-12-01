@@ -12,7 +12,7 @@ import {
   Timer,
   Wrench,
 } from "lucide-react";
-import { api, getToken, openSse } from "../lib/api";
+import { api, openSse } from "../lib/api";
 import { useAuth } from "../state/auth";
 import type {
   AgentRoutePlan,
@@ -69,63 +69,6 @@ function usd(value: number | null | undefined): string {
 
 function str(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-/**
- * 订阅 /agent/runs/{trace_id}/stream 的实时事件。
- *
- * 与 lib/api.ts 的 openSse 语义一致（返回取消函数、事件名 + 已解析的 JSON data），
- * 区别仅在于切帧：后端 sse_starlette 用 CRLF（\r\n）分隔行与帧，而 openSse 只按 "\n\n" 切帧，
- * 对当前后端返回的流切不出任何事件（已用 curl 抓包确认：整个流只剩 1 帧）。
- * 这里做 LF / CRLF 双兼容，不改动共享的 api.ts；待 api.ts 的切帧改为 /\r?\n\r?\n/ 后可一键换回 openSse。
- */
-function openTraceStream(path: string, onEvent: (event: string, data: unknown) => void): () => void {
-  const token = getToken();
-  const url = `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
-  const controller = new AbortController();
-
-  void (async () => {
-    try {
-      const res = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        signal: controller.signal,
-      });
-      if (!res.ok || !res.body) {
-        onEvent("error", { message: `SSE 连接失败：HTTP ${res.status} ${res.statusText}` });
-        return;
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split(/\r?\n\r?\n/);
-        buffer = frames.pop() ?? "";
-        for (const frame of frames) {
-          let eventName = "message";
-          const dataLines: string[] = [];
-          for (const rawLine of frame.split(/\r?\n/)) {
-            const line = rawLine.trim();
-            if (line.startsWith("event:")) eventName = line.slice(6).trim();
-            else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
-          }
-          if (dataLines.length === 0) continue;
-          const payload = dataLines.join("\n");
-          try {
-            onEvent(eventName, JSON.parse(payload));
-          } catch {
-            onEvent(eventName, payload);
-          }
-        }
-      }
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") onEvent("error", { message: String(err) });
-    }
-  })();
-
-  return () => controller.abort();
 }
 
 /** The planner RoutePlan only exists inside the planner span output — trace.plan is just skill ids. */
@@ -280,7 +223,6 @@ export function AgentPage() {
 
   const cancelRef = useRef<(() => void) | null>(null);
   const eventKeyRef = useRef(0);
-  const receivedRef = useRef(0);
 
   const shops = me?.shops ?? [];
 
@@ -370,10 +312,8 @@ export function AgentPage() {
       setTracking(true);
 
       const runId = res.trace_id;
-      receivedRef.current = 0;
 
       const handleEvent = (event: string, data: unknown) => {
-        receivedRef.current += 1;
         const item = toTimelineItem(event, data, (eventKeyRef.current += 1));
         if (item) setTimeline((prev) => [...prev, item]);
 
@@ -396,17 +336,7 @@ export function AgentPage() {
         }
       };
 
-      const streamPath = `/agent/runs/${runId}/stream`;
-      const primary = openSse(streamPath, handleEvent);
-      cancelRef.current = primary;
-
-      // 兼容垫片：api.ts 的 openSse 以 "\n\n" 切帧，而后端 sse_starlette 用 CRLF 分隔帧，
-      // 若 3 秒内一个事件都没收到（说明切帧不匹配），自动切到 CRLF 兼容的本地读取器。
-      window.setTimeout(() => {
-        if (receivedRef.current > 0 || cancelRef.current !== primary) return;
-        primary();
-        cancelRef.current = openTraceStream(streamPath, handleEvent);
-      }, 3000);
+      cancelRef.current = openSse(`/agent/runs/${runId}/stream`, handleEvent);
     } catch (err) {
       setError(errText(err));
     } finally {

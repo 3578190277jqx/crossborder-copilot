@@ -30,6 +30,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import create_engine, inspect  # noqa: E402
+from sqlalchemy.engine import make_url  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import Base  # noqa: E402
@@ -60,7 +61,7 @@ def _diff(url: str) -> dict:
 
     engine.dispose()
     return {
-        "url": url,
+        "url": make_url(url).render_as_string(hide_password=True),
         "tables_checked": len(Base.metadata.sorted_tables),
         "missing_tables": missing_tables,
         "missing_columns": missing_columns,

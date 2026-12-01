@@ -461,3 +461,70 @@ cd frontend && npm run build                                     # → tsc 0 err
 8. **P3 遗留（见 I）**：webhook 成功投递分支只有单测覆盖（本地无公网 https 接收端，SSRF 防护恰好禁止投本机）；DNS-rebinding 缝隙未解；日报分发只接了 HTTP webhook，钉钉/飞书/Slack 的签名与消息格式适配（`timestamp+sign`、卡片 JSON）尚未实现，当前是裸 JSON POST。
 9. **P1 遗留（见 J）**：平台 `delivered` 分支只有单测覆盖，本地无真实店铺凭据；图片上传、多规格变体矩阵、平台限流退避均未实现；eBay 只做到 Inventory item 上传，还缺 `createOffer` + `publishOffer` 才算真正上架；四个 mapper 的字段需随平台 API 版本校正。
 10. **平台签名缺口（见 K，优先级高于继续写 API 细节）**：Amazon 缺 **AWS SigV4 签名 + LWA refresh 流程**，TikTok 缺 **HMAC-SHA256 请求签名**——这两处不补，填了凭据也无法真实调用，探测器会如实返回 `403`/`unsupported`。这是"能接真实店铺"的硬门槛，但只能在有真实凭据时验证，所以当前保持诚实的未实现状态，而不是写一段没人跑过的签名代码。
+
+---
+
+## 2026-11-30 — 交接验收与前端调优
+
+### 验收矩阵
+
+本轮使用现有 SQLite 演示库做 schema 核对，日报、上架、客服脚本在一致性快照上运行。快照后端监听 `127.0.0.1:18791`，上传和导出目录独立。Ollama `/api/tags` 返回 `qwen2.5:7b` 和 `bge-m3:latest`，本地评测与业务脚本使用这两个模型。G1 通过 Vite Preview 连接原演示服务，操作限于登录、页面查看和缺凭据的连接检查。
+
+| 项 | 命令或操作 | 真实输出摘录与结论 |
+| --- | --- | --- |
+| A1 当前库 | `scripts/verify_schema.py` | `模型表数：27`，`结论：schema 与模型一致`。通过。 |
+| A2 空库 | `scripts/verify_schema.py --from-scratch` | `[1/2] alembic upgrade head`，`模型表数：27`，`结论：schema 与模型一致`。通过。 |
+| A3 原库迁移 | `-m alembic upgrade head`、`-m alembic current` | SQLite 升级退出 0，无 `Running upgrade` 或重复列报错。`d1b7936eb51f (head)`。通过。 |
+| B1 回归 | `-m pytest -q -rs` | 首次 `2 failed, 104 passed, 1 skipped in 52.49s`。两个真实本地 socket 探针分别守住 200 与 401 分类，HTTPX 继承 Windows 代理时回传 `unreachable`，同一原因导致 Ollama 探针跳过。进程内绕过回环地址后 `107 passed in 45.54s`，最终代码用普通命令复跑为 `107 passed in 99.79s (0:01:39)`，通过数与基线一致。 |
+| C1 RAG | `scripts/rag_eval.py` | `cases=22`，`Recall@1 = 95.45%`，`Recall@3 = 100.00%`，`Recall@5 = 100.00%`，`MRR = 0.9773`，`完全未命中: 0/22`。匹配基线。 |
+| C2 客服评测 | `scripts/cs_eval.py` | `cases=7  passed=7  pass_rate=100.00%`，`no invariant violations`。通过。 |
+| D1 日报 | `scripts/report_e2e.py` | `ALL CHECKS PASSED`，`same as first: True`，外部 webhook `not_configured`，三个禁用地址均返回 400。补跑有 5 笔种子订单的日期，输出 `completed simulated {'status': 'no_claims', 'checked_claims': 0, 'mismatch_count': 0}`。通过脚本，两条日报样本未产出可比对的数字声明。 |
+| D2 上架 | `scripts/listing_e2e.py` | `ALL CHECKS PASSED`，`delivery_status=not_configured http_status=None`，复跑 `exports before=5 after=5`，CSV `download status=200 bytes=4258`，未审批 403、未知渠道 400。通过。 |
+| D3 客服投递 | `scripts/cs_e2e.py` | `ALL CHECKS PASSED`。低风险 `status=completed`、`delivered_to_customer=False`。退款先 `waiting_approval`，批准后 `post_approval_delivery.status=not_configured`，节点 8 `deliver_approved_reply` 完成，会话 `pending_delivery`。通过。 |
+| E1 离线集成检查 | `scripts/check_integrations.py --offline` | `已配置 1 / 5 个渠道；未配置 4 个。`；只有 `csv_file` 为 `ok`，四个平台为 `not_configured` 且均显示 `not-sent`。通过。 |
+| F1 前端 | `npm run build` | 交接版 `✓ 2151 modules transformed.`，`index-CypBeG7D.js 1,424.02 kB │ gzip: 454.80 kB`，`✓ built in 5.55s`。调优版 `✓ 2149 modules transformed.`、`✓ built in 4.29s`，TypeScript 退出 0，无大 chunk 警告。通过。 |
+| G1 商品页 | 生产构建登录、打开商品页、测试 Shopify 连接 | `CB-OUT-003` 和 `CB-FIT-004` 的「上架」均为 `disabled=true`，`CB-ELEC-001`（已导出）为 `false`。四个平台选项均显示 `未配置（缺 …）`，Shopify 返回 `缺凭据：shop_domain, access_token。未发送任何请求。`，页面仍显示 `simulated`。通过。 |
+
+演示原库只读盘点为 711 条 LLM 调用记录、182,826 prompt tokens、23,524 completion tokens、成本 $0。交接快照为 610 条、152,182 和 19,208 tokens，属于不同时间的累积数据。按 `duration_ms > 0` 且状态为 `completed` 或 `waiting_approval` 统计，商品上架中位数 23.342s（3 条）、客服 5.270s（53 条）、日报 9.960s（10 条）。交接参考为 20.3s、5.4s、10.0s。上架历史中位数高 3.042s，其样本量和工作负载不足以归因为代码性能回退。
+
+### 优化与复跑方式
+
+- `frontend/src/App.tsx`、`components/Layout.tsx` 将登录后的路由按需加载，加载期间保留工作台外壳。`pages/Dashboard.tsx` 只注册现用的 ECharts 折线、柱状图和配套组件。`vite.config.ts` 拆分 React 与图表渲染器。
+- 最终构建登录页入口 `38.58 kB / gzip 12.73 kB`，React 共享依赖 `164.97 kB / gzip 53.94 kB`，合计 `203.55 kB / gzip 66.67 kB`，较交接版原始字节减少 **85.7%**、gzip 减少 **85.3%**。总览另载 `Dashboard 342.78 kB` 和 `chart-renderer 169.94 kB`，生产构建实测图表 Canvas 正常渲染。直接打开商品页未加载两块图表 JS。
+- `backend/tests/conftest.py` 在测试进程中给 `localhost` 和 `127.0.0.1` 添加代理绕过，保留原判据。验收脚本新增 `CROSSBORDER_ACCEPTANCE_API_URL`，默认地址仍为 `http://127.0.0.1:8000`。商品脚本若发现真实平台配置，会在执行上架或探针前退出。客服评测有失败案例时退出 1，已用失败样本分别验证文本与 JSON 模式。
+
+```powershell
+# backend 目录，HTTP 脚本指向一套无真实店铺凭据的演示实例，商品脚本需要已有审批通过的样品。
+$env:CROSSBORDER_ACCEPTANCE_API_URL = 'http://127.0.0.1:18791'
+$env:NO_PROXY = '127.0.0.1,localhost'
+$py = '.\.venv\Scripts\python.exe'
+& $py -X utf8 scripts/verify_schema.py
+& $py -X utf8 scripts/verify_schema.py --from-scratch
+& $py -X utf8 -m alembic current
+& $py -X utf8 -m pytest -q
+& $py -X utf8 scripts/rag_eval.py
+& $py -X utf8 scripts/cs_eval.py
+& $py -X utf8 scripts/report_e2e.py
+& $py -X utf8 scripts/listing_e2e.py
+& $py -X utf8 scripts/cs_e2e.py
+& $py -X utf8 scripts/check_integrations.py --offline
+# frontend 目录
+npm run build
+```
+
+### PostgreSQL + pgvector
+
+- **定位。** 使用独立 PostgreSQL 16.15、服务端 pgvector 0.8.6，在扩展已安装但空库尚未启用时执行旧入口 `-m alembic upgrade head`，真实报错 `psycopg.errors.UndefinedObject: type "vector" does not exist`，退出 1。初始 revision 声明 `knowledge_chunks.embedding VECTOR`，原来的扩展初始化在应用启动阶段，晚于迁移。
+- **修复。** 新入口 `python -m app.core.migrate` 先启用 `vector` 再迁移，Docker 后端使用该入口，Compose 的数据库健康检查改为 TCP。两条历史 revision 原样保留。构建上下文排除宿主机依赖、数据库和本地 `.env`，schema 校验输出隐藏连接字符串中的密码。服务端未装 pgvector 时，迁移入口会提前报 `extension "vector" is not available`。
+- **A1/A2/A3。** 空 PostgreSQL 库输出 `Running upgrade  -> cdc6b3d570ab` 和 `Running upgrade cdc6b3d570ab -> d1b7936eb51f`。第二次执行退出 0，未再次执行 revision，`alembic current` 为 `d1b7936eb51f (head)`。`verify_schema.py` 输出 `模型表数：27`、`结论：schema 与模型一致`。数据库查询确认扩展 `0.8.6`，`knowledge_chunks.embedding` 为 `vector`。SQLite 空库和重复运行也通过了新入口。
+- **B1。** 指定单独的空 PostgreSQL 库执行 `pytest -q -rs`，最终代码在新建空库输出 `107 passed in 82.33s (0:01:22)`。对已有表的演示库尝试同一入口，得到 `Use a disposable PostgreSQL database with an empty target schema`，退出 4。
+- **C1。** PostgreSQL 首次启动自动种入数据后，RAG 评测输出 `Recall@1 = 95.45%`、`Recall@3 = 100.00%`、`Recall@5 = 100.00%`、`MRR = 0.9773`、`完全未命中: 0/22`。
+- **C2。** `cases=7  passed=7  pass_rate=100.00%`，`no invariant violations`，退出 0。
+- **D1/D2/D3。** 本机 FastAPI 连真实 PostgreSQL，三个脚本均输出 `ALL CHECKS PASSED`。额外通过 API 从 `CB-ELEC-001` 生成样品并走审批，运营审批返回 `403`，审核员批准返回 `approved exported_file_only`。PostgreSQL 上架脚本输出 `exports before=2 after=2`、`download status=200 bytes=4025`、`delivery_status=not_configured http_status=None`，未审批商品仍返回 403。
+
+复现时准备两个空 PostgreSQL 数据库。将 `DATABASE_URL` 指向第一个库，先运行 `python -m app.core.migrate`，再运行 `scripts/verify_schema.py` 和 `python -m uvicorn app.main:app --port 18792`。通过 `CROSSBORDER_ACCEPTANCE_API_URL` 指向该实例复跑 C2/D1–D3，D2 事先使用审核员批准一个演示商品。将 `CROSSBORDER_TEST_POSTGRES_URL` 指向第二个库执行 pytest，测试入口会先迁移并写入演示数据。
+
+### 遗留项
+
+- P1 已通过本机 PostgreSQL 16 + pgvector 的数据库与后端业务验收。完整 Docker Compose 栈仍待实跑。`docker compose config --quiet` 退出 0，Windows Docker Desktop 的 Linux 引擎未成功启动，WSL 引擎拉取镜像时返回 `lookup docker.m.daocloud.io on [::1]:53 ... connection refused`。
+- 四个平台保持 `not_configured`。真实店铺发布、签名与 webhook 实际送达仍需有授权的环境验证。本轮范围是本地验收、PostgreSQL 迁移和前端拆包。

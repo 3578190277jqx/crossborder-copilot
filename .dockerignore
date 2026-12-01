@@ -1,0 +1,14 @@
+.git
+.serena
+.env
+.env.*
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/*.db
+**/*.db-*
+backend/data
+frontend
+*.log

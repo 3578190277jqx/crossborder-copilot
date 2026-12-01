@@ -238,7 +238,7 @@ export function KnowledgePage() {
           )}
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader
               title={`文档（${docs.length}）`}
@@ -295,7 +295,7 @@ export function KnowledgePage() {
                         <td className="td text-xs text-slate-500">{d.embedding_model || "—"}</td>
                         <td className="td text-xs text-slate-500">{datetime(d.created_at)}</td>
                         <td className="td">
-                          <div className="flex gap-1">
+                          <div className="flex shrink-0 gap-1 whitespace-nowrap">
                             <Button
                               variant="secondary"
                               className="px-2 py-1 text-xs"

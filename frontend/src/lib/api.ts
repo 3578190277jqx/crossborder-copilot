@@ -128,7 +128,10 @@ export function openSse(path: string, onEvent: (event: string, data: unknown) =>
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         signal: controller.signal,
       });
-      if (!res.ok || !res.body) return;
+      if (!res.ok || !res.body) {
+        onEvent("error", { message: `SSE 连接失败：HTTP ${res.status} ${res.statusText}` });
+        return;
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -136,20 +139,23 @@ export function openSse(path: string, onEvent: (event: string, data: unknown) =>
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split("\n\n");
+        // sse_starlette uses CRLF (\r\n); accept both LF and CRLF frames.
+        const frames = buffer.split(/\r?\n\r?\n/);
         buffer = frames.pop() ?? "";
         for (const frame of frames) {
           let eventName = "message";
           const dataLines: string[] = [];
-          for (const line of frame.split("\n")) {
+          for (const rawLine of frame.split(/\r?\n/)) {
+            const line = rawLine.trim();
             if (line.startsWith("event:")) eventName = line.slice(6).trim();
             else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
           }
           if (dataLines.length === 0) continue;
+          const payload = dataLines.join("\n");
           try {
-            onEvent(eventName, JSON.parse(dataLines.join("\n")));
+            onEvent(eventName, JSON.parse(payload));
           } catch {
-            onEvent(eventName, dataLines.join("\n"));
+            onEvent(eventName, payload);
           }
         }
       }

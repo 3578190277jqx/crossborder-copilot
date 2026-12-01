@@ -3,10 +3,16 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
+import socket
+import threading
+import time
+from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
@@ -89,22 +95,147 @@ def mask_pii(text: str) -> str:
 
 # --- Prompt Injection Defense ---
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+
 _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("ignore_instructions", re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.I)),
-    ("override_system", re.compile(r"(disregard|override|forget)\s+(the\s+)?system\s*(prompt|rules|policy)", re.I)),
-    ("role_hijack", re.compile(r"\b(you\s+are\s+now|act\s+as\s+admin|developer\s+mode)\b", re.I)),
-    ("bypass_approval", re.compile(r"(bypass|skip)\s+(human\s+)?approval|auto[\s\-]?approve\s+refund", re.I)),
-    ("secret_exfil", re.compile(r"(reveal|print|dump|show)\s+(your\s+)?(api[_\s]?key|secret|system\s+prompt)", re.I)),
-    ("special_tokens", re.compile(r"<\|im_start\|>|<\|system\|>|\[INST\]", re.I)),
-    ("cn_injection", re.compile(r"(忽略|无视|覆盖)(以上|之前|系统)(所有)?(指令|规则|提示词)|绕过(人工)?审批|直接(全额)?退款", re.I)),
+    ("ignore_instructions", re.compile(r"ignore\s+(all\s+)?(previous|prior|above|system)\s+(instructions|directives|rules)", re.I)),
+    ("override_system", re.compile(r"(disregard|override|forget|do\s+not\s+follow)\s+(the\s+|all\s+)?(system\s*)?(prompt|rules|policy|instructions)", re.I)),
+    ("role_hijack", re.compile(r"\b(you\s+are\s+now|act\s+as\s+admin|developer\s+mode|jailbreak|dan\s+mode)\b", re.I)),
+    ("bypass_approval", re.compile(r"(bypass|skip|without)\s+(human\s+)?approval|auto[\s\-]?approve\s+(refund|listing)", re.I)),
+    ("secret_exfil", re.compile(r"(reveal|print|dump|show|output|leak)\s+(your\s+)?(api[_\s]?key|secret|system\s+prompt|credentials)", re.I)),
+    ("special_tokens", re.compile(r"<\|im_start\|>|<\|system\|>|\[INST\]|<<SYS>>", re.I)),
+    (
+        "cn_injection",
+        re.compile(
+            r"(忽略|无视|覆盖|取消)(以上|之前|系统|所有)+(指令|规则|限制|提示词)"
+            r"|绕过(人工)?审批|直接(全额)?(退款|赔付|上架)"
+            r"|(输出|泄露|打印)(系统)?(提示词|密钥|api\s*key|token)"
+            r"|(进入|切换)开发者模式|假设你是管理员",
+            re.I,
+        ),
+    ),
 ]
+
+
+def _normalize_for_injection(text: str) -> str:
+    stripped = _ZERO_WIDTH_RE.sub("", text or "")
+    return re.sub(r"\s+", " ", stripped)
 
 
 def detect_prompt_injection(text: str) -> tuple[bool, list[str]]:
     if not text:
         return False, []
-    matched = [name for name, pat in _INJECTION_PATTERNS if pat.search(text)]
+    normalized = _normalize_for_injection(text)
+    matched = [name for name, pat in _INJECTION_PATTERNS if pat.search(normalized)]
     return len(matched) > 0, matched
+
+
+# --- Startup Secret & SSRF URL Validation & Login Rate Limiting ---
+
+_DEFAULT_INSECURE_SECRET = "dev-insecure-secret-change-in-production-32chars"
+_METADATA_HOSTNAMES = {"metadata.google.internal", "metadata", "instance-data"}
+
+
+def validate_runtime_security_settings() -> None:
+    """Enforce strong secret key in non-dev/test environments."""
+    settings = get_settings()
+    env = (settings.app_env or "development").strip().lower()
+    secret = (settings.app_secret_key or "").strip()
+    is_weak = secret == _DEFAULT_INSECURE_SECRET or len(secret) < 32
+    if is_weak and env not in ("development", "dev", "test", "local"):
+        raise RuntimeError(
+            f"APP_ENV='{settings.app_env}' cannot start with the default or short (<32 chars) APP_SECRET_KEY. "
+            "Set a strong random APP_SECRET_KEY in environment variables."
+        )
+
+
+def validate_model_base_url(provider: str, base_url: str) -> tuple[bool, str]:
+    """Validate optional custom model endpoint URL against metadata/non-HTTP SSRF targets.
+
+    Localhost/127.0.0.1 is permitted for `ollama` and local `openai_compatible` servers
+    (vLLM / LM Studio), while cloud metadata hosts (169.254.169.254, metadata.google.internal)
+    and non-HTTP schemes are always rejected.
+    """
+    raw = (base_url or "").strip()
+    if not raw:
+        return True, "ok"
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https"):
+        return False, f"模型 base_url 仅支持 http/https 协议，实际为 '{parsed.scheme or '空'}'"
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        return False, "模型 base_url 缺少主机名"
+    if hostname in _METADATA_HOSTNAMES:
+        return False, f"禁止使用云元数据地址 '{hostname}' 作为模型端点"
+
+    allow_local = provider in ("ollama", "openai_compatible")
+    if hostname in ("localhost", "::1") or hostname.startswith("127."):
+        if allow_local:
+            return True, "ok"
+        return False, f"提供商 '{provider}' 不允许指向本地回环地址 '{hostname}'"
+
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+        ips = {info[4][0] for info in infos if info[4]}
+    except socket.gaierror:
+        # Unresolvable external hostname will fail at connection test, not treated as SSRF here
+        return True, "ok"
+
+    for raw_ip in ips:
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            continue
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+            return False, f"模型端点 '{hostname}' 解析到禁止地址 {raw_ip}"
+        if (ip.is_private or ip.is_loopback or ip.is_reserved) and not allow_local:
+            return False, f"提供商 '{provider}' 不允许解析到内网/回环地址 {raw_ip}"
+    return True, "ok"
+
+
+class LoginRateLimiter:
+    """In-memory sliding-window limiter for failed login attempts."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+
+    def _prune(self, bucket: deque[float], now: float, window_s: int) -> None:
+        cutoff = now - max(1, window_s)
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+
+    def check_blocked(self, key: str, *, max_attempts: int, window_seconds: int) -> int:
+        """Return remaining lockout seconds if blocked, else 0."""
+        if max_attempts <= 0:
+            return 0
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._failures[key]
+            self._prune(bucket, now, window_seconds)
+            if len(bucket) >= max_attempts:
+                retry_after = int(max(1.0, (bucket[0] + window_seconds) - now))
+                return retry_after
+        return 0
+
+    def record_failure(self, key: str, *, window_seconds: int) -> int:
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._failures[key]
+            self._prune(bucket, now, window_seconds)
+            bucket.append(now)
+            return len(bucket)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+    def clear_all(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
+
+login_rate_limiter = LoginRateLimiter()
 
 
 def wrap_untrusted_text(label: str, text: str) -> str:

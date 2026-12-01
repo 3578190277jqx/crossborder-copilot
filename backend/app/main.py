@@ -26,11 +26,13 @@ from app.api.v1 import (
 from app.core.config import get_settings
 from app.core.database import SessionLocal, init_db
 from app.core.scheduler import report_scheduler
+from app.core.security import validate_runtime_security_settings
 from app.seed.bootstrap import ensure_seed_data
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_runtime_security_settings()
     init_db()
     db = SessionLocal()
     try:

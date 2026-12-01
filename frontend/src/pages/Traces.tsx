@@ -329,7 +329,7 @@ export function TracesPage() {
 
       {tab === "traces" ? (
         <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-          <Card className="xl:col-span-3">
+          <Card className="min-w-0 xl:col-span-3">
             <CardHeader
               title="追踪列表"
               extra={
@@ -402,18 +402,18 @@ export function TracesPage() {
                         onClick={() => void loadDetail(row.id)}
                         className={cn("cursor-pointer hover:bg-slate-50", selectedId === row.id && "bg-brand-50/60")}
                       >
-                        <td className="td font-mono text-xs text-slate-500">{shortId(row.id, 10)}</td>
+                        <td className="td whitespace-nowrap font-mono text-xs text-slate-500">{shortId(row.id, 10)}</td>
                         <td className="td max-w-[16rem]">
                           <span className="line-clamp-2 text-xs text-slate-700">{row.user_query}</span>
                         </td>
-                        <td className="td text-xs">{row.detected_intent || "—"}</td>
-                        <td className="td text-xs">{row.routed_agent || "—"}</td>
+                        <td className="td whitespace-nowrap text-xs">{row.detected_intent || "—"}</td>
+                        <td className="td whitespace-nowrap text-xs">{row.routed_agent || "—"}</td>
                         <td className="td">
                           <Badge value={row.status} />
                         </td>
-                        <td className="td text-right text-xs tabular-nums">{duration(row.duration_ms)}</td>
-                        <td className="td text-right text-xs tabular-nums">{num(row.total_tokens)}</td>
-                        <td className="td text-right text-xs tabular-nums">{usd(row.total_cost_usd)}</td>
+                        <td className="td whitespace-nowrap text-right text-xs tabular-nums">{duration(row.duration_ms)}</td>
+                        <td className="td whitespace-nowrap text-right text-xs tabular-nums">{num(row.total_tokens)}</td>
+                        <td className="td whitespace-nowrap text-right text-xs tabular-nums">{usd(row.total_cost_usd)}</td>
                         <td className="td whitespace-nowrap text-xs text-slate-400" title={datetime(row.created_at)}>
                           {relativeTime(row.created_at)}
                         </td>
@@ -428,7 +428,7 @@ export function TracesPage() {
             </div>
           </Card>
 
-          <Card className="xl:col-span-2">
+          <Card className="min-w-0 xl:col-span-2">
             <CardHeader
               title="追踪详情"
               extra={

@@ -1,16 +1,18 @@
 """Authentication, tenant context, and RBAC user management endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
     CurrentUser,
     create_access_token,
     get_current_user,
     hash_password,
+    login_rate_limiter,
     require_roles,
     verify_password,
 )
@@ -33,10 +35,44 @@ class CreateUserRequest(BaseModel):
 
 
 @router.post("/login")
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:{str(body.email).lower()}"
+    blocked_for = login_rate_limiter.check_blocked(
+        rate_key,
+        max_attempts=settings.login_rate_limit_max_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
+    if blocked_for > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"登录失败次数过多，请 {blocked_for} 秒后再试",
+            headers={"Retry-After": str(blocked_for)},
+        )
+
     user = db.scalar(select(User).where(User.email == body.email))
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+        attempts = login_rate_limiter.record_failure(
+            rate_key,
+            window_seconds=settings.login_rate_limit_window_seconds,
+        )
+        if user is not None:
+            db.add(
+                AuditLog(
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    action="user_login_failed",
+                    resource_type="user",
+                    resource_id=user.id,
+                    risk_flag="medium" if attempts >= settings.login_rate_limit_max_attempts else "low",
+                    details_json={"email": user.email, "client_ip": client_ip, "attempts": attempts},
+                )
+            )
+            db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+
+    login_rate_limiter.reset(rate_key)
 
     tenant = db.get(Tenant, user.tenant_id)
     shops = db.scalars(select(Shop).where(Shop.tenant_id == user.tenant_id)).all()

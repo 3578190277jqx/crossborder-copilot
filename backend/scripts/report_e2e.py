@@ -13,11 +13,12 @@ Usage:
 
 from __future__ import annotations
 
+import os
 import sys
 
 import httpx
 
-BASE = "http://127.0.0.1:8000/api/v1"
+BASE = os.getenv("CROSSBORDER_ACCEPTANCE_API_URL", "http://127.0.0.1:8000").rstrip("/") + "/api/v1"
 
 
 def login(email: str, password: str) -> str:

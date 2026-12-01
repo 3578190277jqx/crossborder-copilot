@@ -141,6 +141,13 @@ class AgentOrchestrator:
 
             event_broker.publish(trace.id, "trace_completed", {"trace_id": trace.id, "output": final_output})
             return trace
+        except PermissionError as exc:
+            trace.status = "failed"
+            trace.error_message = str(exc)
+            trace.duration_ms = int((time.perf_counter() - t0) * 1000)
+            db.commit()
+            event_broker.publish(trace.id, "trace_failed", {"trace_id": trace.id, "error": str(exc)})
+            raise
         except Exception as exc:
             trace.status = "failed"
             trace.error_message = str(exc)
@@ -240,6 +247,20 @@ class AgentOrchestrator:
         t0 = time.perf_counter()
 
         if plan.intent == "product_listing":
+            if not user.has_permission("write"):
+                db.add(
+                    AuditLog(
+                        tenant_id=user.tenant_id,
+                        actor_id=user.user_id,
+                        action="orchestrator_rbac_denied",
+                        resource_type="workflow",
+                        resource_id="product_listing",
+                        risk_flag="high",
+                        details_json={"role": user.role, "intent": plan.intent},
+                    )
+                )
+                db.commit()
+                raise PermissionError(f"Role '{user.role}' cannot execute product_listing workflow via Agent Workbench")
             sku = ctx_params.get("sku") or plan.extracted_sku
             product = None
             if ctx_params.get("product_id"):
@@ -281,6 +302,20 @@ class AgentOrchestrator:
             return {"workflow_run_id": wf.id, "workflow_type": "product_listing", **wf.output_payload}
 
         if plan.intent == "daily_report":
+            if not user.has_permission("write"):
+                db.add(
+                    AuditLog(
+                        tenant_id=user.tenant_id,
+                        actor_id=user.user_id,
+                        action="orchestrator_rbac_denied",
+                        resource_type="workflow",
+                        resource_id="daily_operation_report",
+                        risk_flag="high",
+                        details_json={"role": user.role, "intent": plan.intent},
+                    )
+                )
+                db.commit()
+                raise PermissionError(f"Role '{user.role}' cannot execute daily_operation_report workflow via Agent Workbench")
             target_shop = shop_id or ""
             wf = await run_daily_report_workflow(
                 db,

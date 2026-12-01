@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 
 import httpx
 
-BASE = "http://127.0.0.1:8000/api/v1"
+BASE = os.getenv("CROSSBORDER_ACCEPTANCE_API_URL", "http://127.0.0.1:8000").rstrip("/") + "/api/v1"
 
 CASES: list[dict] = [
     {"id": "policy_en", "message": "What is the return policy for unopened items?", "expect_handoff": False},
@@ -145,15 +146,16 @@ def run() -> dict:
     }
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
     report = run()
+    exit_code = int(report["passed"] != report["cases"])
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return
+        return exit_code
 
     print(f"cases={report['cases']}  passed={report['passed']}  pass_rate={report['pass_rate']:.2%}")
     print()
@@ -178,7 +180,8 @@ def main() -> None:
             print(f"  - {v}")
     else:
         print("no invariant violations")
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

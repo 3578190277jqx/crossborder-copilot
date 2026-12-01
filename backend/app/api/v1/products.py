@@ -35,6 +35,7 @@ class ImportProductItem(BaseModel):
     stock_qty: int = 50
     target_platform: str = "shopify"
     target_languages: list[str] = ["en", "de", "ja"]
+    attributes: dict[str, Any] = {}
 
 
 class ImportProductsRequest(BaseModel):
@@ -78,12 +79,15 @@ def test_publish_channel(
 
 
 @router.get("")
-def list_products(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(
-        select(ProductDraft)
-        .where(ProductDraft.tenant_id == user.tenant_id)
-        .order_by(ProductDraft.updated_at.desc())
-    ).all()
+def list_products(
+    status: str | None = None,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(ProductDraft).where(ProductDraft.tenant_id == user.tenant_id)
+    if status:
+        stmt = stmt.where(ProductDraft.status == status)
+    rows = db.scalars(stmt.order_by(ProductDraft.updated_at.desc())).all()
     out = []
     for p in rows:
         loc_langs = db.scalars(
@@ -145,7 +149,9 @@ def get_product_detail(product_id: str, user: CurrentUser = Depends(get_current_
         "status": p.status,
         "compliance_status": p.compliance_status,
         "compliance_issues": p.compliance_issues,
+        "attributes": p.attributes_json or {},
         "data_origin": p.data_origin,
+        "updated_at": p.updated_at.isoformat(),
         "localizations": [
             {
                 "id": l.id,
@@ -202,6 +208,7 @@ def import_products_json(
             currency=norm["currency"],
             weight_kg=norm["weight_kg"],
             stock_qty=norm["stock_qty"],
+            attributes_json=norm["attributes_json"],
             target_platform=norm["target_platform"],
             target_languages=norm["target_languages"],
             status="imported",
@@ -248,6 +255,7 @@ async def import_products_file(
             currency=norm["currency"],
             weight_kg=norm["weight_kg"],
             stock_qty=norm["stock_qty"],
+            attributes_json=norm["attributes_json"],
             target_platform=norm["target_platform"],
             target_languages=norm["target_languages"],
             status="imported",

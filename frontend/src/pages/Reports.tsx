@@ -73,6 +73,11 @@ export function ReportsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
 
+  const shopLabel = (shopId: string | null | undefined) => {
+    if (!shopId) return "—";
+    return me?.shops?.find((s) => s.id === shopId)?.name ?? shortId(shopId, 8);
+  };
+
   const loadSchedule = useCallback(async () => {
     setScheduleError("");
     try {
@@ -325,7 +330,9 @@ export function ReportsPage() {
                           {r.report_date}
                         </button>
                       </td>
-                      <td className="td text-xs text-slate-500">{shortId(r.shop_id, 8)}</td>
+                      <td className="td text-xs text-slate-600" title={r.shop_id}>
+                        {shopLabel(r.shop_id)}
+                      </td>
                       <td className="td text-right tabular-nums">
                         {money(asNumber(m.net_revenue), r.base_currency)}
                       </td>
@@ -417,7 +424,7 @@ export function ReportsPage() {
             <KeyValue
               items={[
                 { label: "报告日期", value: detail.report_date },
-                { label: "店铺", value: <span className="font-mono text-xs">{detail.shop_id}</span> },
+                { label: "店铺", value: <span title={detail.shop_id}>{shopLabel(detail.shop_id)}</span> },
                 { label: "数据来源", value: <Badge value={detail.data_origin} /> },
                 { label: "base 币种", value: detail.base_currency },
                 { label: "生成时间", value: datetime(detail.created_at) },

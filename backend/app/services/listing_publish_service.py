@@ -136,6 +136,7 @@ def _approved_payload(db: Session, product: ProductDraft, tenant_id: str) -> tup
         "status": product.status,
         "data_origin": product.data_origin,
         "source_title": product.source_title,
+        "attributes": product.attributes_json or {},
     }
     loc = {
         "language": chosen.language,

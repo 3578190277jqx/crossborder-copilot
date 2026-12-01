@@ -42,7 +42,7 @@ backend\.venv\Scripts\python.exe -X utf8 backend\scripts\demo_reset.py          
    ```bash
    cd backend
    uv sync
-   uv run alembic upgrade head      # 已验证：空库与有数据的旧库都能升到 head
+   uv run python -m app.core.migrate
    uv run uvicorn app.main:app --port 8000
    ```
    > 不要加 `--reload`：本项目的配置与工作流改动在 reload 下不一定生效，改完请直接重启进程。
@@ -64,11 +64,15 @@ backend\.venv\Scripts\python.exe -X utf8 backend\scripts\demo_reset.py          
 docker compose up --build -d
 ```
 
+后端启动时先通过 `python -m app.core.migrate` 启用 pgvector，再应用 Alembic 迁移。使用自管 PostgreSQL 时，服务端需要安装 pgvector，且在扩展尚未启用时需由具备权限的账号执行初始化。数据库已启用 `vector` 后可使用常规迁移账号运行该命令。
+
 ## 运行测试
 ```bash
 cd backend
 uv run pytest -v
 ```
+
+默认测试使用隔离 SQLite。验证 PostgreSQL 时，将 `CROSSBORDER_TEST_POSTGRES_URL` 指向单独创建的空 PostgreSQL 测试库，再运行同一条 pytest 命令。测试会先迁移并写入演示数据，发现已有表会拒绝启动。
 
 ## 接入真实店铺前先跑自检
 

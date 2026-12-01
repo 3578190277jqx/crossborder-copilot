@@ -4,6 +4,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, create_engine, event, text
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -20,8 +21,6 @@ class PortableVector(TypeDecorator[list[float]]):
 
     def load_dialect_impl(self, dialect: Dialect) -> Any:
         if dialect.name == "postgresql":
-            from pgvector.sqlalchemy import Vector
-
             return dialect.type_descriptor(Vector())
         return dialect.type_descriptor(JSON())
 
@@ -82,12 +81,17 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def ensure_pgvector() -> None:
+    """Enable the vector type in the configured PostgreSQL database."""
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+
+
 def init_db() -> None:
     """Create tables if needed (and enable pgvector extension on PostgreSQL)."""
     # Import all models so Base.metadata is populated
     import app.models  # noqa: F401
 
-    if engine.dialect.name == "postgresql":
-        with engine.begin() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    ensure_pgvector()
     Base.metadata.create_all(bind=engine)

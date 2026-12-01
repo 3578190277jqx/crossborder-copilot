@@ -64,6 +64,12 @@ def validate_product_record(raw: dict[str, Any]) -> tuple[bool, list[str], dict[
     else:
         target_languages = ["en", "de", "ja"]
 
+    attrs = dict(raw.get("attributes")) if isinstance(raw.get("attributes"), dict) else {}
+    if isinstance(raw.get("images"), list) and "images" not in attrs:
+        attrs["images"] = [str(x).strip() for x in raw["images"] if str(x).strip()]
+    if isinstance(raw.get("variants"), list) and "variants" not in attrs:
+        attrs["variants"] = raw["variants"]
+
     normalized = {
         "sku": sku,
         "source_title": title,
@@ -77,7 +83,7 @@ def validate_product_record(raw: dict[str, Any]) -> tuple[bool, list[str], dict[
         "stock_qty": max(0, stock_qty),
         "target_platform": target_platform,
         "target_languages": target_languages or ["en"],
-        "attributes_json": raw.get("attributes") if isinstance(raw.get("attributes"), dict) else {},
+        "attributes_json": attrs,
     }
     return len(errors) == 0, errors, normalized
 

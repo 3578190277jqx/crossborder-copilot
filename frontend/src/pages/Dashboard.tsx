@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import * as echarts from "echarts";
+import { BarChart, LineChart } from "echarts/charts";
+import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import { init, use } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
 import { AlertTriangle, ArrowUpRight, Boxes, ClipboardCheck, DollarSign, Percent, ShoppingCart } from "lucide-react";
 import { api } from "../lib/api";
 import type { DashboardSummary } from "../lib/types";
 import { money, num, pct, relativeTime, statusLabel } from "../lib/format";
 import { Badge, Card, CardBody, CardHeader, ErrorBanner, PageHeader, Spinner, StatCard } from "../components/ui";
+
+use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardSummary | null>(null);
@@ -35,7 +40,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (!chartRef.current || trend.length === 0) return;
-    const chart = echarts.init(chartRef.current);
+    const chart = init(chartRef.current);
     chart.setOption({
       grid: { left: 48, right: 24, top: 32, bottom: 28 },
       tooltip: { trigger: "axis" },
@@ -99,7 +104,7 @@ export function DashboardPage() {
     <div>
       <PageHeader
         title="经营总览"
-        description={`${today.report_date} · 基准币种 ${data.base_currency} · 数据来源 ${today.data_origins.join(", ")}`}
+        description={`${today.report_date} · 基准币种 ${data.base_currency} · 数据来源 ${today.data_origins.map((o) => (o === "none" ? "今日暂无订单" : statusLabel(o))).join(", ")}`}
         actions={
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Badge value={data.data_mode} />
@@ -152,7 +157,7 @@ export function DashboardPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card className="min-w-0 xl:col-span-2">
           <CardHeader title="近 7 日销售与毛利趋势" extra={<span className="text-xs text-slate-400">确定性财务引擎计算</span>} />
           <CardBody>
             <div ref={chartRef} className="h-64 w-full" />
@@ -195,7 +200,7 @@ export function DashboardPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="今日 TOP SKU" extra={<Link to="/products" className="text-xs text-brand-600 hover:underline">商品管理</Link>} />
           <div className="overflow-x-auto">
             <table className="min-w-full">
@@ -218,7 +223,7 @@ export function DashboardPage() {
                 ) : (
                   today.top_skus.map((s) => (
                     <tr key={s.sku}>
-                      <td className="td font-mono text-xs">{s.sku}</td>
+                      <td className="td whitespace-nowrap font-mono text-xs">{s.sku}</td>
                       <td className="td">{s.product_title}</td>
                       <td className="td text-right tabular-nums">{num(s.units)}</td>
                       <td className="td text-right tabular-nums">{money(s.revenue, data.base_currency)}</td>
@@ -231,7 +236,7 @@ export function DashboardPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="库存预警" extra={<span className="text-xs text-slate-400">低于安全库存</span>} />
           <div className="overflow-x-auto">
             <table className="min-w-full">
@@ -255,7 +260,7 @@ export function DashboardPage() {
                 ) : (
                   data.inventory_alerts.map((row) => (
                     <tr key={row.sku}>
-                      <td className="td font-mono text-xs">{row.sku}</td>
+                      <td className="td whitespace-nowrap font-mono text-xs">{row.sku}</td>
                       <td className="td max-w-[14rem] truncate" title={row.title}>
                         {row.title}
                       </td>

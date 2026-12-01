@@ -388,3 +388,151 @@ def test_channel_status_never_claims_configured_without_credentials():
         assert set(statuses[ch]) >= {"channel", "label", "configured", "missing", "note"}
         if not statuses[ch]["configured"]:
             assert statuses[ch]["missing"], f"{ch} reports unconfigured but names no missing credential"
+
+
+# ------------------------------------------------------------------ P2 multi-variant + images
+
+
+def _multi_variant_payload(product: ProductDraft) -> tuple[dict, dict]:
+    payload, loc = _payload(product)
+    payload["attributes"] = {
+        "images": ["https://cdn.example.com/espresso-main.jpg"],
+        "variants": [
+            {
+                "sku": "CB-TEST-9001-BLK",
+                "option_name": "Color",
+                "option_value": "Matte Black",
+                "price": 89.99,
+                "stock_qty": 25,
+                "weight_kg": 0.62,
+            },
+            {
+                "sku": "CB-TEST-9001-SLV",
+                "option_name": "Color",
+                "option_value": "Brushed Silver",
+                "price": 94.99,
+                "stock_qty": 15,
+                "weight_kg": 0.64,
+            },
+        ],
+    }
+    return payload, loc
+
+
+def test_multi_variant_and_images_across_all_four_mappers(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _multi_variant_payload(p)
+
+    # Shopify
+    s_req, s_err = build_publish_request(
+        "shopify",
+        payload=payload,
+        loc=loc,
+        options={"shop_domain": "acme.myshopify.com", "access_token": "shpat_x", "api_version": "2024-10"},
+    )
+    assert s_err == []
+    assert s_req.body["product"]["images"] == [{"src": "https://cdn.example.com/espresso-main.jpg", "position": 1}]
+    assert s_req.body["product"]["options"] == [{"name": "Color"}]
+    assert len(s_req.body["product"]["variants"]) == 2
+    assert s_req.body["product"]["variants"][1]["sku"] == "CB-TEST-9001-SLV"
+    assert s_req.body["product"]["variants"][1]["price"] == "94.99"
+
+    # Amazon SP-API
+    a_req, a_err = build_publish_request(
+        "amazon_sp_api",
+        payload=payload,
+        loc=loc,
+        options={
+            "access_token": "Atza_x",
+            "seller_id": "A1SELLER",
+            "marketplace_id": "ATVPDKIKX0DER",
+            "endpoint": "https://sellingpartnerapi-na.amazon.com",
+        },
+    )
+    assert a_err == []
+    attrs = a_req.body["attributes"]
+    assert attrs["main_product_image_locator"][0]["media_location"] == "https://cdn.example.com/espresso-main.jpg"
+    assert attrs["variation_theme"][0]["name"] == "COLOR"
+    assert len(attrs["variants"]) == 2
+
+    # TikTok Shop
+    t_req, t_err = build_publish_request(
+        "tiktok_shop",
+        payload=payload,
+        loc=loc,
+        options={"access_token": "tts_x", "warehouse_id": "WH1"},
+    )
+    assert t_err == []
+    assert t_req.body["main_images"] == [{"uri": "https://cdn.example.com/espresso-main.jpg"}]
+    assert len(t_req.body["skus"]) == 2
+    assert t_req.body["skus"][0]["seller_sku"] == "CB-TEST-9001-BLK"
+    assert t_req.body["skus"][1]["sales_attributes"][0]["value_name"] == "Brushed Silver"
+
+    # eBay
+    e_req, e_err = build_publish_request(
+        "ebay",
+        payload=payload,
+        loc=loc,
+        options={"access_token": "ebay_x"},
+    )
+    assert e_err == []
+    assert e_req.body["product"]["imageUrls"] == ["https://cdn.example.com/espresso-main.jpg"]
+    assert e_req.body["product"]["aspects"]["Color"] == ["Matte Black", "Brushed Silver"]
+    assert len(e_req.body["variants"]) == 2
+    assert e_req.body["availability"]["shipToLocationAvailability"]["quantity"] == 40
+
+
+def test_mapper_rejects_invalid_image_url_and_duplicate_variant_sku(approved_product):
+    _, _, _, p = approved_product
+    payload, loc = _multi_variant_payload(p)
+    payload["attributes"]["images"] = ["ftp://bad.example.com/img.png"]
+    payload["attributes"]["variants"][1]["sku"] = "CB-TEST-9001-BLK"
+
+    req, errors = build_publish_request(
+        "shopify",
+        payload=payload,
+        loc=loc,
+        options={"shop_domain": "acme.myshopify.com", "access_token": "shpat_x"},
+    )
+    assert req is None
+    assert any("http(s)" in e for e in errors)
+    assert any("重复" in e for e in errors)
+
+
+def test_multi_variant_dry_run_and_fake_http_publish(approved_product, monkeypatch):
+    db, tenant, _, p = approved_product
+    p.attributes_json = {
+        "images": ["https://cdn.example.com/espresso-main.jpg"],
+        "variants": [
+            {"sku": "CB-TEST-9001-BLK", "option_name": "Color", "option_value": "Black", "price": 89.99, "stock_qty": 20},
+            {"sku": "CB-TEST-9001-SLV", "option_name": "Color", "option_value": "Silver", "price": 94.99, "stock_qty": 10},
+        ],
+    }
+    db.commit()
+
+    monkeypatch.setattr(get_settings(), "shopify_shop_domain", "acme.myshopify.com")
+    monkeypatch.setattr(get_settings(), "shopify_access_token", "shpat_secret")
+
+    # 1. dry_run preview exposes variants + images without sending HTTP
+    monkeypatch.setattr(httpx, "request", lambda *a, **k: pytest.fail("dry_run must not send"))
+    preview = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester", dry_run=True
+    )
+    assert preview["reason"] == "dry_run"
+    assert len(preview["preview"]["body"]["product"]["variants"]) == 2
+    assert preview["preview"]["body"]["product"]["images"][0]["src"] == "https://cdn.example.com/espresso-main.jpg"
+
+    # 2. Fake HTTP publish asserts sent body carries variants + images
+    captured = {}
+
+    def fake_request(method, url, headers=None, json=None, timeout=None):  # noqa: A002
+        captured["json"] = json
+        return httpx.Response(201, json={"product": {"id": 990011}}, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", fake_request)
+    res = pub.publish_listing(db, tenant_id=tenant.id, product_id=p.id, channel="shopify", actor_id="tester")
+    assert res["publish"]["delivery_status"] == pub.DELIVERED
+    assert res["publish"]["external_id"] == "990011"
+    assert len(captured["json"]["product"]["variants"]) == 2
+    assert captured["json"]["product"]["images"] == [{"src": "https://cdn.example.com/espresso-main.jpg", "position": 1}]
+

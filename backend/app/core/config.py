@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_name: str = "CrossBorder Copilot"
     app_secret_key: str = "dev-insecure-secret-change-in-production-32chars"
+    login_rate_limit_max_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Storage

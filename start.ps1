@@ -72,6 +72,34 @@ function Wait-Http([string]$Url, [int]$Seconds, [string]$Label, [string]$LogPath
 
 if ($Stop) { Stop-Demo; return }
 
+# ---------------------------------------------------------------- llm check
+# The three workflows call a local LLM. If it is down, every LLM step answers 502 and the
+# failure looks like an application bug rather than a missing dependency. Check it up front
+# and say which part of the demo is affected.
+function Test-Llm {
+    $root = "http://127.0.0.1:11434"
+    $tags = $null
+    try { $tags = Invoke-RestMethod "$root/api/tags" -TimeoutSec 3 } catch { }
+    if (-not $tags -or -not $tags.models) {
+        Write-Warn2 "LLM 不可用：$root 无响应。客服/日报/上架工作流会返回 502，其余功能正常。"
+        Write-Warn2 '修复：$env:OLLAMA_MODELS="E:\Ollama\Models\models"; ollama serve'
+        return $false
+    }
+    $names = @($tags.models | ForEach-Object { $_.name })
+    $missing = @()
+    foreach ($need in @('qwen2.5', 'bge-m3')) {
+        $hit = $names | Where-Object { $_ -like "$need*" }
+        if (-not $hit) { $missing += $need }
+    }
+    if ($missing.Count -gt 0) {
+        Write-Warn2 "LLM 缺模型：$($missing -join ', ')；当前已装 $($names.Count) 个（$($names -join ', ')）"
+        Write-Warn2 "修复：ollama pull <模型>，或把 OLLAMA_MODELS 指向已有模型库后重启 ollama serve"
+        return $false
+    }
+    Write-Ok "LLM 就绪：$($names.Count) 个模型可用（qwen2.5 / bge-m3 已装）"
+    return $true
+}
+
 # ---------------------------------------------------------------- preflight
 Write-Step "预检"
 if (-not (Test-Path $Python)) {
@@ -83,6 +111,7 @@ if (-not (Test-Path $envFile)) {
     Write-Warn2 "已从 .env.example 生成 .env（平台凭据全部留空 = not_configured，这是正常状态）"
 }
 Write-Ok "python: $Python"
+$llmOk = Test-Llm
 
 # ---------------------------------------------------------------- optional reset
 if ($Reset) {
@@ -142,6 +171,14 @@ Write-Host "   operator@crossborder.demo  / DemoOperator123!"
 Write-Host ""
 Write-Host " 集成状态（四个平台默认全部未配置，这是诚实状态而非故障）"
 Write-Host "   $Python -X utf8 backend\scripts\check_integrations.py --offline"
+Write-Host ""
+if ($llmOk) {
+    Write-Host " LLM 就绪：三条工作流可完整跑通" -ForegroundColor Green
+    Write-Host " 验收/演示前建议：backend\.venv\Scripts\python.exe -X utf8 backend\scripts\verify_schema.py"
+} else {
+    Write-Host " LLM 未就绪：客服/日报/上架工作流会 502，基础页面与 CSV 导出正常" -ForegroundColor Yellow
+    Write-Host ' 修复：$env:OLLAMA_MODELS="E:\Ollama\Models\models"; ollama serve' -ForegroundColor Yellow
+}
 Write-Host ""
 Write-Host " 停止： .\start.ps1 -Stop" -ForegroundColor DarkGray
 Write-Host ""

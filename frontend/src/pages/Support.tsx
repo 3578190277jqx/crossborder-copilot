@@ -270,7 +270,7 @@ export function SupportPage() {
         </Card>
 
         {/* ---------------- 右：会话详情 ---------------- */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {!selectedId ? (
             <Card>
               <CardBody>

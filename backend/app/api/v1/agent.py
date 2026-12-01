@@ -33,13 +33,16 @@ async def run_agent_sync(
 ):
     if user.role == "viewer":
         raise HTTPException(status_code=403, detail="Viewer role is read-only")
-    trace = await orchestrator.run_task(
-        db=db,
-        user=user,
-        query=body.query,
-        shop_id=body.shop_id,
-        context_params=body.context_params,
-    )
+    try:
+        trace = await orchestrator.run_task(
+            db=db,
+            user=user,
+            query=body.query,
+            shop_id=body.shop_id,
+            context_params=body.context_params,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     spans = db.scalars(
         select(AgentSpan).where(AgentSpan.trace_id == trace.id).order_by(AgentSpan.created_at.asc())
     ).all()
@@ -101,6 +104,9 @@ async def run_agent_async(
                 context_params=body.context_params,
                 existing_trace_id=pre_trace.id,
             )
+        except PermissionError:
+            # Trace status & SSE failure event already published by orchestrator
+            pass
         finally:
             bg_db.close()
 

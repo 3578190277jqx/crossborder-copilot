@@ -15,6 +15,7 @@ Usage:
 
 from __future__ import annotations
 
+import os
 import sys
 
 import httpx
@@ -22,7 +23,8 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
 
-BASE = "http://127.0.0.1:8000/api/v1"
+API_URL = os.getenv("CROSSBORDER_ACCEPTANCE_API_URL", "http://127.0.0.1:8000").rstrip("/")
+BASE = f"{API_URL}/api/v1"
 
 
 def login(email: str, password: str) -> str:
@@ -49,8 +51,13 @@ def main() -> int:
         entry = by_channel.get(ch)
         if entry is None:
             failures.append(f"L1 channel {ch} missing from status payload")
-        elif not entry["configured"] and not entry["missing"]:
+        elif entry["configured"]:
+            failures.append(f"L1 {ch} is configured; run this smoke test against an offline demo instance")
+        elif not entry["missing"]:
             failures.append(f"L1 {ch} unconfigured but names no missing credential")
+
+    if failures:
+        return _report(failures)
 
     print()
     print("=" * 78)
@@ -118,7 +125,7 @@ def main() -> int:
     if not csv_out["download_url"]:
         failures.append("L3 csv export produced no download url")
     else:
-        dl = httpx.get(f"http://127.0.0.1:8000{csv_out['download_url']}", headers=h, timeout=30)
+        dl = httpx.get(f"{API_URL}{csv_out['download_url']}", headers=h, timeout=30)
         print(f"  download status={dl.status_code} bytes={len(dl.content)}")
         if dl.status_code != 200 or len(dl.content) < 50:
             failures.append("L3 downloaded CSV is empty or missing")

@@ -155,7 +155,7 @@ export function ProductsPage() {
     const res = await api.post<ImportResult>("/products/import", {
       shop_id: me?.shops?.[0]?.id ?? null,
       data_origin: "manual_import",
-      products,
+      items: products,
     });
     setImportResult(res);
     await load();
@@ -174,12 +174,15 @@ export function ProductsPage() {
   async function runListingWorkflow(product: Product) {
     const res = await api.post<WorkflowTriggerResponse>(`/products/${product.id}/listing-workflow`);
     const approvalId = (res.output?.approval_id as string | undefined) ?? "";
-    if (res.status === "waiting_approval") {
-      throw new Error(
-        `工作流已暂停等待人工审批（run ${res.workflow_run_id.slice(0, 8)}…，approval ${approvalId.slice(0, 8)}…）。请到「人工审批」页面由 reviewer/admin 放行。`,
-      );
-    }
     await load();
+    if (res.status === "waiting_approval") {
+      toast.push(
+        "info",
+        `工作流已生成文案并进入人工审批（run ${res.workflow_run_id.slice(0, 8)}…，approval ${approvalId.slice(0, 8)}…），请前往「人工审批」放行。`,
+      );
+    } else {
+      toast.push("success", `工作流 A 已完成（status=${res.status}）`);
+    }
   }
 
   async function exportProduct(product: Product) {
@@ -340,7 +343,7 @@ export function ProductsPage() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/60">
-                    <td className="td font-mono text-xs">{p.sku}</td>
+                    <td className="td whitespace-nowrap font-mono text-xs">{p.sku}</td>
                     <td className="td max-w-[18rem]">
                       <button className="text-left hover:text-brand-700 hover:underline" onClick={() => openDetail(p)}>
                         {p.source_title}
@@ -378,7 +381,7 @@ export function ProductsPage() {
                           className="px-2 py-1 text-xs"
                           disabled={!editable}
                           loading={busy === `wf-${p.id}`}
-                          onClick={() => run(`wf-${p.id}`, () => runListingWorkflow(p), "工作流 A 已执行")}
+                          onClick={() => run(`wf-${p.id}`, () => runListingWorkflow(p))}
                         >
                           <Play className="h-3 w-3" /> 跑工作流 A
                         </Button>
@@ -398,8 +401,12 @@ export function ProductsPage() {
                         <Button
                           variant="secondary"
                           className="px-2 py-1 text-xs"
-                          disabled={!editable || p.status !== "approved"}
-                          title={p.status !== "approved" ? "仅已批准商品可导出上架包" : "导出 CSV 上架包"}
+                          disabled={!editable || !["approved", "exported"].includes(p.status)}
+                          title={
+                            !["approved", "exported"].includes(p.status)
+                              ? "仅已批准商品可导出上架包"
+                              : "导出 CSV 上架包"
+                          }
                           loading={busy === `ex-${p.id}`}
                           onClick={() => run(`ex-${p.id}`, () => exportProduct(p), "上架包已导出")}
                         >
@@ -701,7 +708,10 @@ export function ProductsPage() {
 function ProductDetail({ detail }: { detail: Record<string, unknown> }) {
   const localizations = (detail.localizations as Record<string, unknown>[] | undefined) ?? [];
   const validation = detail.validation as { is_valid?: boolean; errors?: string[]; warnings?: string[] } | undefined;
-  const issues = (detail.compliance_issues as string[] | undefined) ?? [];
+  const issues = (detail.compliance_issues as unknown[] | undefined) ?? [];
+  const attributes = (detail.attributes as Record<string, unknown> | undefined) ?? {};
+  const images = Array.isArray(attributes.images) ? (attributes.images as string[]) : [];
+  const variants = Array.isArray(attributes.variants) ? (attributes.variants as Record<string, unknown>[]) : [];
 
   return (
     <div className="space-y-4 text-sm">
@@ -741,9 +751,38 @@ function ProductDetail({ detail }: { detail: Record<string, unknown> }) {
       {issues.length > 0 ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <p className="font-medium">合规问题（{issues.length}）</p>
-          {issues.map((i) => (
-            <p key={i}>· {i}</p>
-          ))}
+          {issues.map((issue, idx) => {
+            if (typeof issue === "string") return <p key={idx}>· {issue}</p>;
+            const obj = (issue ?? {}) as Record<string, unknown>;
+            const label = [obj.severity, obj.rule, obj.message ?? obj.detail].filter(Boolean).join(" · ");
+            return <p key={idx}>· {label || JSON.stringify(issue)}</p>;
+          })}
+        </div>
+      ) : null}
+
+      {images.length > 0 || variants.length > 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+          <p className="font-medium text-slate-800">
+            多媒体与变体（图片 {images.length} · 变体 {variants.length}）
+          </p>
+          {images.length > 0 ? (
+            <ul className="mt-1 space-y-0.5 break-all font-mono text-[11px] text-slate-500">
+              {images.map((url, idx) => (
+                <li key={idx}>img#{idx + 1}: {url}</li>
+              ))}
+            </ul>
+          ) : null}
+          {variants.length > 0 ? (
+            <ul className="mt-1 space-y-0.5 text-[11px] text-slate-600">
+              {variants.map((v, idx) => (
+                <li key={idx}>
+                  <span className="font-mono">{String(v.sku ?? `#${idx + 1}`)}</span> ·{" "}
+                  {String(v.option_name ?? "Style")}={String(v.option_value ?? v.title ?? "—")} · 售价{" "}
+                  {String(v.price ?? "—")} · 库存 {String(v.stock_qty ?? "—")}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
@@ -751,27 +790,31 @@ function ProductDetail({ detail }: { detail: Record<string, unknown> }) {
         <EmptyState title="尚无生成文案" hint="先执行工作流 A，再回到此处查看各语言标题与卖点。" />
       ) : (
         <div className="space-y-3">
-          {localizations.map((loc, idx) => (
-            <div key={idx} className="rounded-lg border border-slate-200 p-3">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium uppercase text-slate-600">
-                  {String(loc.language ?? "")}
-                </span>
-                {loc.seo_keywords ? (
-                  <span className="text-xs text-slate-400">{String((loc.seo_keywords as string[]).join(", "))}</span>
+          {localizations.map((loc, idx) => {
+            const titleText = String(loc.generated_title ?? loc.title ?? "");
+            const descText = String(loc.generated_description ?? loc.description ?? "");
+            return (
+              <div key={idx} className="rounded-lg border border-slate-200 p-3">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium uppercase text-slate-600">
+                    {String(loc.language ?? "")}
+                  </span>
+                  {Array.isArray(loc.seo_keywords) && loc.seo_keywords.length > 0 ? (
+                    <span className="truncate text-xs text-slate-400">{(loc.seo_keywords as string[]).join(", ")}</span>
+                  ) : null}
+                </div>
+                <p className="text-sm font-medium text-slate-800">{titleText}</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{descText}</p>
+                {(loc.bullet_points as string[] | undefined)?.length ? (
+                  <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
+                    {(loc.bullet_points as string[]).map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
                 ) : null}
               </div>
-              <p className="text-sm font-medium text-slate-800">{String(loc.title ?? "")}</p>
-              <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{String(loc.description ?? "")}</p>
-              {(loc.bullet_points as string[] | undefined)?.length ? (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
-                  {(loc.bullet_points as string[]).map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

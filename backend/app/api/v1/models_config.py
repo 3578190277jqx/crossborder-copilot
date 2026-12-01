@@ -6,7 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import CurrentUser, decrypt_secret, encrypt_secret, get_current_user, mask_secret, require_roles
+from app.core.security import (
+    CurrentUser,
+    decrypt_secret,
+    encrypt_secret,
+    get_current_user,
+    mask_secret,
+    require_roles,
+    validate_model_base_url,
+)
 from app.llm.gateway import llm_gateway
 from app.models.observability import AuditLog
 from app.models.tenant import ModelProviderConfig
@@ -58,6 +66,10 @@ def upsert_model_config(
     user: CurrentUser = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ):
+    ok_url, url_reason = validate_model_base_url(body.provider, body.base_url)
+    if not ok_url:
+        raise HTTPException(status_code=400, detail=url_reason)
+
     cfg = db.scalar(
         select(ModelProviderConfig).where(
             ModelProviderConfig.tenant_id == user.tenant_id,

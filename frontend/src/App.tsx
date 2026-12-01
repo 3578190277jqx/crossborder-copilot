@@ -1,21 +1,23 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useAuth } from "./state/auth";
 import { LoginPage } from "./pages/Login";
-import { DashboardPage } from "./pages/Dashboard";
-import { ProductsPage } from "./pages/Products";
-import { ApprovalsPage } from "./pages/Approvals";
-import { WorkflowsPage } from "./pages/Workflows";
-import { AgentPage } from "./pages/Agent";
-import { SupportPage } from "./pages/Support";
-import { OrdersPage } from "./pages/Orders";
-import { KnowledgePage } from "./pages/Knowledge";
-import { ReportsPage } from "./pages/Reports";
-import { SkillsPage } from "./pages/Skills";
-import { TracesPage } from "./pages/Traces";
-import { ModelsPage } from "./pages/Models";
-import { SettingsPage } from "./pages/Settings";
+
+const DashboardPage = lazy(() => import("./pages/Dashboard").then(({ DashboardPage }) => ({ default: DashboardPage })));
+const ProductsPage = lazy(() => import("./pages/Products").then(({ ProductsPage }) => ({ default: ProductsPage })));
+const ApprovalsPage = lazy(() => import("./pages/Approvals").then(({ ApprovalsPage }) => ({ default: ApprovalsPage })));
+const WorkflowsPage = lazy(() => import("./pages/Workflows").then(({ WorkflowsPage }) => ({ default: WorkflowsPage })));
+const AgentPage = lazy(() => import("./pages/Agent").then(({ AgentPage }) => ({ default: AgentPage })));
+const SupportPage = lazy(() => import("./pages/Support").then(({ SupportPage }) => ({ default: SupportPage })));
+const OrdersPage = lazy(() => import("./pages/Orders").then(({ OrdersPage }) => ({ default: OrdersPage })));
+const KnowledgePage = lazy(() => import("./pages/Knowledge").then(({ KnowledgePage }) => ({ default: KnowledgePage })));
+const ReportsPage = lazy(() => import("./pages/Reports").then(({ ReportsPage }) => ({ default: ReportsPage })));
+const SkillsPage = lazy(() => import("./pages/Skills").then(({ SkillsPage }) => ({ default: SkillsPage })));
+const TracesPage = lazy(() => import("./pages/Traces").then(({ TracesPage }) => ({ default: TracesPage })));
+const ModelsPage = lazy(() => import("./pages/Models").then(({ ModelsPage }) => ({ default: ModelsPage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then(({ SettingsPage }) => ({ default: SettingsPage })));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { me, loading } = useAuth();

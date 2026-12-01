@@ -110,3 +110,51 @@ async def test_multi_tenant_rag_isolation(client, db_session):
     )
     assert len(hits_b) >= 1
     assert "SECRET_TENANT_B_TOKEN" in hits_b[0]["content"]
+
+
+def test_products_import_status_filter_and_attributes_readback(client):
+    op_tok = _login(client, "operator@crossborder.demo", "DemoOperator123!")
+    h = {"Authorization": f"Bearer {op_tok}"}
+
+    imp = client.post(
+        "/api/v1/products/import",
+        headers=h,
+        json={
+            "data_origin": "manual_import",
+            "items": [
+                {
+                    "sku": "CB-VAR-8801",
+                    "source_title": "Travel Grinder Multi-Variant",
+                    "base_price": 49.99,
+                    "currency": "USD",
+                    "target_platform": "shopify",
+                    "target_languages": ["en"],
+                    "attributes": {
+                        "images": ["https://cdn.example.com/grinder-main.jpg"],
+                        "variants": [
+                            {"sku": "CB-VAR-8801-BLK", "option_name": "Color", "option_value": "Black", "price": 49.99, "stock_qty": 20},
+                            {"sku": "CB-VAR-8801-WHT", "option_name": "Color", "option_value": "White", "price": 52.99, "stock_qty": 15},
+                        ],
+                    },
+                }
+            ],
+        },
+    )
+    assert imp.status_code == 200, imp.text
+    assert imp.json()["imported_count"] == 1
+    pid = imp.json()["created"][0]["id"]
+
+    filtered_ok = client.get("/api/v1/products?status=imported", headers=h)
+    assert filtered_ok.status_code == 200
+    assert any(p["sku"] == "CB-VAR-8801" for p in filtered_ok.json())
+
+    filtered_none = client.get("/api/v1/products?status=rejected", headers=h)
+    assert filtered_none.status_code == 200
+    assert all(p["sku"] != "CB-VAR-8801" for p in filtered_none.json())
+
+    detail = client.get(f"/api/v1/products/{pid}", headers=h)
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["updated_at"]
+    assert body["attributes"]["images"] == ["https://cdn.example.com/grinder-main.jpg"]
+    assert len(body["attributes"]["variants"]) == 2

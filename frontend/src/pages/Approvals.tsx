@@ -38,6 +38,13 @@ type DecisionResponse = {
         error?: string;
       }
     | null;
+  post_approval_delivery:
+    | {
+        delivery_status?: string;
+        delivered_to_customer?: boolean;
+        note?: string;
+      }
+    | null;
 };
 
 export function ApprovalsPage() {
@@ -82,6 +89,17 @@ export function ApprovalsPage() {
         );
       } else {
         toast.push("error", `已批准，但导出失败：${exp.error ?? "未知错误"}`);
+      }
+    }
+    const deliv = res.post_approval_delivery;
+    if (deliv) {
+      if (deliv.delivered_to_customer || deliv.delivery_status === "sent") {
+        toast.push("success", "客服回复已批准并投递到客户。");
+      } else {
+        toast.push(
+          "info",
+          `已批准客服工单；回复状态：${statusLabel(deliv.delivery_status ?? "")}${deliv.note ? `（${deliv.note.slice(0, 80)}）` : ""}`,
+        );
       }
     }
     setTarget(null);
