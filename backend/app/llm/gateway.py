@@ -4,6 +4,8 @@ import asyncio
 import json
 from typing import Any, TypeVar
 
+import httpx
+
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -30,6 +32,36 @@ from app.models.observability import LlmCallLog
 from app.models.tenant import ModelProviderConfig
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def describe_llm_failure(
+    exc: BaseException | None,
+    *,
+    timeout_seconds: float,
+    attempts: int,
+) -> str:
+    """Render an LLM failure an operator can act on.
+
+    `str(httpx.ReadTimeout())` is the empty string, so the obvious
+    `f"...: {last_err}"` renders as `LLM Gateway failed (ollama/qwen2.5:7b): ` with nothing
+    after the colon - no exception type, no cause, nothing to search for. Always name the
+    type, and translate the two failures that actually occur into plain language.
+    """
+    if exc is None:
+        return "未知错误：调用结束但没有捕获到任何异常"
+    name = type(exc).__name__
+    message = str(exc).strip()
+    suffix = f"（共尝试 {attempts} 次）" if attempts > 1 else ""
+
+    if isinstance(exc, httpx.TimeoutException):
+        detail = f"模型服务超过 {timeout_seconds:g}s 未返回"
+        return f"{name}: {detail}" + (f"（{message}）" if message else "") + suffix
+    if isinstance(exc, httpx.ConnectError):
+        detail = "连不上模型服务端点，请确认服务已启动、端口正确、且没有被代理拦截"
+        return f"{name}: {detail}" + (f"（{message}）" if message else "") + suffix
+    if message:
+        return f"{name}: {message}{suffix}"
+    return f"{name}: 异常未携带任何消息{suffix}"
 
 
 class UnifiedLLMGateway:
@@ -233,6 +265,12 @@ class UnifiedLLMGateway:
                 if attempt < settings.llm_max_retries:
                     await asyncio.sleep(0.5 * (2**attempt))
 
+        attempts = settings.llm_max_retries + 1
+        failure = describe_llm_failure(
+            last_err,
+            timeout_seconds=settings.llm_timeout_seconds,
+            attempts=attempts,
+        )
         self._record_log(
             tenant_id=tenant_id,
             trace_id=trace_id,
@@ -245,10 +283,10 @@ class UnifiedLLMGateway:
             cost_usd=0.0,
             latency_ms=0,
             status="failed",
-            error_message=str(last_err),
+            error_message=failure,
             db=db,
         )
-        raise RuntimeError(f"LLM Gateway failed ({provider}/{model}): {last_err}") from last_err
+        raise RuntimeError(f"LLM Gateway failed ({provider}/{model}): {failure}") from last_err
 
     async def structured_output(
         self,

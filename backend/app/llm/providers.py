@@ -1,6 +1,7 @@
 """Provider-specific HTTP adapters for Ollama, OpenAI, DeepSeek, Gemini, and OpenAI-Compatible APIs."""
 
 import hashlib
+import ipaddress
 import json
 import math
 import re
@@ -9,6 +10,38 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+
+# Hosts that mean "a model server next to this process", never "the public internet".
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal"})
+
+
+def is_local_endpoint(base_url: str) -> bool:
+    """True when `base_url` points at a loopback/private model server."""
+    try:
+        host = (httpx.URL(base_url).host or "").strip().lower()
+    except Exception:  # noqa: BLE001 - an unparseable URL is not local
+        return False
+    if not host:
+        return False
+    if host in _LOCAL_HOSTS:
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
+def model_http_client(base_url: str, timeout: float) -> httpx.AsyncClient:
+    """Build a client that does not proxy local model traffic.
+
+    A system proxy - or a Clash-style TUN adapter that intercepts 127.0.0.1 - turns a
+    perfectly healthy local Ollama into `502 Bad Gateway` on embeddings and a multi-second
+    hang on chat, which then surfaces as an empty `ReadTimeout`. Loopback and private model
+    endpoints therefore ignore proxy environment variables; cloud providers keep honouring
+    them, because reaching them may legitimately require one.
+    """
+    return httpx.AsyncClient(timeout=timeout, trust_env=not is_local_endpoint(base_url))
 
 
 @dataclass
@@ -92,7 +125,7 @@ async def call_ollama_chat(
     if json_mode:
         payload["format"] = "json"
 
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with model_http_client(base_url, timeout) as client:
         resp = await client.post(url, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -153,7 +186,7 @@ async def call_openai_compatible_chat(
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with model_http_client(base_url, timeout) as client:
         resp = await client.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -237,6 +270,7 @@ async def call_gemini_chat(
             )
         payload["tools"] = [{"functionDeclarations": decls}]
 
+    # Gemini is a public endpoint on a fixed URL, so a system proxy is legitimate here.
     async with httpx.AsyncClient(timeout=timeout) as client:
         resp = await client.post(url, params={"key": api_key}, json=payload)
         resp.raise_for_status()
@@ -279,7 +313,7 @@ async def call_ollama_embed(
     timeout: float = 45.0,
 ) -> list[list[float]]:
     url = f"{base_url.rstrip('/')}/api/embed"
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with model_http_client(base_url, timeout) as client:
         resp = await client.post(url, json={"model": model, "input": texts})
         if resp.status_code == 404:
             # Fallback for older Ollama endpoints
@@ -308,7 +342,7 @@ async def call_openai_embed(
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with model_http_client(base_url, timeout) as client:
         resp = await client.post(
             f"{base_url.rstrip('/')}/embeddings",
             headers=headers,
@@ -329,6 +363,7 @@ async def call_gemini_embed(
 ) -> list[list[float]]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
     vectors: list[list[float]] = []
+    # Fixed public URL: keep honouring the system proxy.
     async with httpx.AsyncClient(timeout=timeout) as client:
         for txt in texts:
             resp = await client.post(
