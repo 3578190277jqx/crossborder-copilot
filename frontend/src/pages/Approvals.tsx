@@ -1,266 +1,248 @@
-import { useCallback, useEffect, useState } from "react";
-import { Check, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, Check, ClipboardCheck, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { ApprovalTask } from "../lib/types";
-import { datetime, statusLabel } from "../lib/format";
-import { canApprove } from "../lib/rbac";
+import { datetime, num, statusLabel } from "../lib/format";
+import { canApprove, ROLE_LABEL } from "../lib/rbac";
 import { useAuth } from "../state/auth";
 import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  EmptyState,
-  ErrorBanner,
-  Field,
-  Modal,
-  PageHeader,
-  Select,
-  Spinner,
-  Textarea,
-  useAsyncAction,
-  useToast,
+  Badge, Button, Card, CardBody, EmptyState, ErrorBanner, Field, PageHeader, Spinner, StatusFilter, Textarea,
+  useAsyncAction, useToast,
 } from "../components/ui";
 
-/** Response shape of POST /approvals/{id}/decision (see docs/API_CONTRACT.md). */
-type DecisionResponse = {
-  id: string;
-  status: string;
-  decision_comment: string | null;
-  workflow_run_id: string | null;
-  post_approval_export:
-    | {
-        status: "exported" | "export_failed";
-        export_id?: string;
-        export_format?: string;
-        delivery_status?: string;
-        file_path?: string;
-        error?: string;
-      }
-    | null;
-  post_approval_delivery:
-    | {
-        delivery_status?: string;
-        delivered_to_customer?: boolean;
-        note?: string;
-      }
-    | null;
+const FILTERS = [
+  { value: "pending", label: "待处理" },
+  { value: "approved", label: "已批准" },
+  { value: "rejected", label: "已驳回" },
+  { value: "", label: "全部记录" },
+];
+
+const TASK_LABELS: Record<string, string> = {
+  product_listing_publish: "商品上架",
+  refund_suggestion: "退款建议",
+  human_handoff: "人工接管",
+  cs_escalation: "客服升级",
+  complaint: "客户投诉",
+  inventory_adjust: "库存调整",
 };
+
+const DECISIONS = [
+  { value: "approved", label: "批准", icon: Check },
+  { value: "rejected", label: "驳回", icon: X },
+] as const;
+
+type Decision = (typeof DECISIONS)[number]["value"];
+
+type DecisionResponse = {
+  post_approval_export: {
+    status: "exported" | "export_failed";
+    export_format?: string;
+    delivery_status?: string;
+    error?: string;
+  } | null;
+  post_approval_delivery: {
+    delivery_status?: string;
+    delivered_to_customer?: boolean;
+    note?: string;
+  } | null;
+};
+
+function approvalEffect(task: ApprovalTask): string {
+  if (task.task_type === "product_listing_publish" && task.workflow_run_id) return "批准后，关联的上架工作流会生成本地上架包。";
+  if (task.task_type === "refund_suggestion") return "此任务审核退款建议。";
+  return "提交后，审批决定和意见会写入审计记录。";
+}
 
 export function ApprovalsPage() {
   const { me } = useAuth();
   const allowDecision = canApprove(me);
   const { run, busy, error, clearError } = useAsyncAction();
   const toast = useToast();
-
   const [rows, setRows] = useState<ApprovalTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [statusFilter, setStatusFilter] = useState("pending");
-  const [target, setTarget] = useState<ApprovalTask | null>(null);
-  const [decision, setDecision] = useState<"approved" | "rejected">("approved");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const [decision, setDecision] = useState<Decision | null>(null);
   const [comment, setComment] = useState("");
+  const listRequest = useRef(0);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const decisionStart = useRef<HTMLInputElement>(null);
+
+  const selected = rows.find((task) => task.id === selectedId) ?? rows[0];
+  const deciding = busy === "decision";
 
   const load = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
+    setLoadError("");
     try {
-      const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-      setRows(await api.get<ApprovalTask[]>(`/approvals${qs}`));
+      const next = await api.get<ApprovalTask[]>("/approvals", { status: statusFilter || undefined });
+      if (request === listRequest.current) setRows(next);
     } catch (err) {
-      toast.push("error", err instanceof Error ? err.message : "加载审批列表失败");
+      if (request === listRequest.current) setLoadError(err instanceof Error ? err.message : "加载审批列表失败");
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [statusFilter, toast]);
+  }, [statusFilter]);
 
   useEffect(() => {
     void load();
+    return () => { listRequest.current += 1; };
   }, [load]);
 
-  async function submitDecision() {
-    if (!target) return;
-    const res = await api.post<DecisionResponse>(`/approvals/${target.id}/decision`, { decision, comment });
-    // 审批通过后后端会立刻执行导出节点（HITL 闭环）。必须如实提示结果，不能只说"已批准"。
-    const exp = res.post_approval_export;
-    if (exp) {
-      if (exp.status === "exported") {
-        toast.push(
-          "success",
-          `已批准，上架包已生成（${exp.delivery_status}）。去「商品管理」下载 ${exp.export_format?.toUpperCase() ?? ""} 文件。`,
-        );
-      } else {
-        toast.push("error", `已批准，但导出失败：${exp.error ?? "未知错误"}`);
-      }
-    }
-    const deliv = res.post_approval_delivery;
-    if (deliv) {
-      if (deliv.delivered_to_customer || deliv.delivery_status === "sent") {
-        toast.push("success", "客服回复已批准并投递到客户。");
-      } else {
-        toast.push(
-          "info",
-          `已批准客服工单；回复状态：${statusLabel(deliv.delivery_status ?? "")}${deliv.note ? `（${deliv.note.slice(0, 80)}）` : ""}`,
-        );
-      }
-    }
-    setTarget(null);
+  useEffect(() => {
+    if (drafting) decisionStart.current?.focus();
+  }, [drafting]);
+
+  function resetDecision() {
+    setDrafting(false);
+    setDecision(null);
     setComment("");
+    clearError();
+  }
+
+  function selectTask(task: ApprovalTask) {
+    setSelectedId(task.id);
+    resetDecision();
+    if (window.matchMedia("(max-width: 760px)").matches) detailHeading.current?.focus();
+  }
+
+  async function submitDecision() {
+    if (!selected || selected.status !== "pending" || !allowDecision || !decision) return;
+    const res = await api.post<DecisionResponse>("/approvals/" + selected.id + "/decision", { decision, comment });
+    const exported = res.post_approval_export;
+    const delivery = res.post_approval_delivery;
+    if (exported) {
+      if (exported.status === "exported") {
+        toast.push("success", "已批准，" + (exported.export_format?.toUpperCase() ?? "本地") + " 上架包已生成");
+      } else {
+        toast.push("error", "已批准，但上架包导出失败：" + (exported.error ?? "未知错误"));
+      }
+    } else if (delivery) {
+      if (delivery.delivered_to_customer || delivery.delivery_status === "sent") {
+        toast.push("success", "客服回复已批准并投递到客户");
+      } else {
+        toast.push("info", "客服回复已批准，投递状态：" + statusLabel(delivery.delivery_status ?? "") + (delivery.note ? " · " + delivery.note.slice(0, 80) : ""));
+      }
+    } else {
+      toast.push("success", decision === "approved" ? "已批准" : "已驳回");
+    }
+    resetDecision();
     await load();
   }
 
   return (
-    <div>
+    <div className="operations-page">
       <PageHeader
         title="人工审批中心"
-        description="商品上架导出、高风险客服/退款建议必须经 reviewer 或 admin 放行，审批动作写入审计日志。批准后系统自动产出上架包文件。"
+        description="集中审核商品上架、高风险客服与退款建议。"
         actions={
-          <>
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-36">
-              <option value="pending">待处理</option>
-              <option value="approved">已批准</option>
-              <option value="rejected">已驳回</option>
-              <option value="">全部</option>
-            </Select>
-            <Button variant="secondary" onClick={() => load()} loading={loading}>
-              <RefreshCw className="h-3.5 w-3.5" /> 刷新
-            </Button>
-          </>
+          <Button variant="secondary" disabled={deciding} loading={loading} onClick={() => void load()}>
+            <RefreshCw size={15} aria-hidden="true" /> 刷新队列
+          </Button>
         }
       />
+      {!allowDecision ? <p className="operations-notice"><ShieldCheck size={16} aria-hidden="true" /> {ROLE_LABEL[me?.role ?? ""] ?? "当前角色"}仅可查看审批记录</p> : null}
 
-      {!allowDecision ? (
-        <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          当前角色「{statusLabel(me?.role)}」无审批权限，仅可查看审批队列。审批需 reviewer / admin 角色。
-        </div>
-      ) : null}
-      <ErrorBanner message={error} onClose={clearError} />
-
-      <Card>
-        <CardHeader
-          title={`审批任务（${rows.length}）`}
-          extra={<span className="text-xs text-slate-400">状态机：pending → approved / rejected</span>}
-        />
-        {loading ? (
-          <Spinner />
-        ) : rows.length === 0 ? (
-          <div className="p-5">
-            <EmptyState
-              title={statusFilter === "pending" ? "当前没有待审批任务" : "没有符合条件的审批记录"}
-              hint="触发一次商品智能上架工作流（工作流 A），运行到审批门禁时会在此生成待办。"
-            />
+      <div className="approval-workspace">
+        <Card className="approval-queue">
+          <div className="operations-panel-heading">
+            <div><h2>审批任务</h2>{!loading && !loadError ? <p aria-live="polite">显示 {num(rows.length)} 条任务</p> : null}</div>
+            <ClipboardCheck size={20} aria-hidden="true" />
           </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {rows.map((task) => (
-              <div key={task.id} className="px-5 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge value={task.risk_level} />
-                    <span className="text-sm font-medium text-slate-800">{task.title}</span>
+          <div className="operations-toolbar">
+            <StatusFilter label="审批状态" options={FILTERS} value={statusFilter} disabled={deciding} onChange={(value) => {
+              if (value === statusFilter) return;
+              listRequest.current += 1;
+              resetDecision();
+              setSelectedId(null);
+              setLoading(true);
+              setStatusFilter(value);
+            }} />
+          </div>
+          {loading ? <Spinner label="正在加载审批任务…" /> : loadError ? (
+            <CardBody><ErrorBanner message={loadError} /><Button variant="secondary" onClick={() => void load()}>重试加载审批</Button></CardBody>
+          ) : !rows.length ? (
+            <CardBody><EmptyState title={statusFilter === "pending" ? "当前没有待审批任务" : "没有符合条件的审批记录"} /></CardBody>
+          ) : (
+            <ul className="approval-queue-list">
+              {rows.map((task) => (
+                <li key={task.id}>
+                  <button type="button" className="approval-queue-entry" aria-pressed={selected?.id === task.id} aria-controls="approval-details" disabled={deciding} onClick={() => selectTask(task)}>
+                    <span className="approval-entry-title">{task.title}</span>
                     <Badge value={task.status} />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span>{task.task_type}</span>
-                    <span>·</span>
-                    <span>{datetime(task.created_at)}</span>
-                    {task.status === "pending" ? (
-                      <Button
-                        className="ml-2 px-2 py-1 text-xs"
-                        disabled={!allowDecision}
-                        onClick={() => {
-                          setTarget(task);
-                          setDecision("approved");
-                          setComment("");
-                        }}
-                      >
-                        处理
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">{task.summary}</p>
-                <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-400">
-                  <span>实体：{task.entity_type}</span>
-                  {task.workflow_run_id ? <span>工作流：{task.workflow_run_id.slice(0, 8)}…</span> : null}
-                  <span>申请人：{task.requested_by}</span>
-                  {task.decided_by ? <span>决定人：{task.decided_by}</span> : null}
-                </div>
-                {task.decision_comment ? (
-                  <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-xs text-slate-600">审批意见：{task.decision_comment}</p>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+                    <span className="approval-entry-meta">{TASK_LABELS[task.task_type] ?? task.task_type} · {datetime(task.created_at)}</span>
+                    <Badge value={task.risk_level} label={"风险 " + statusLabel(task.risk_level)} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-      <Modal
-        open={target !== null}
-        title={`审批：${target?.title ?? ""}`}
-        onClose={() => setTarget(null)}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setTarget(null)}>
-              取消
-            </Button>
-            <Button
-              variant={decision === "approved" ? "primary" : "danger"}
-              loading={busy === "decision"}
-              onClick={() => run("decision", submitDecision, decision === "approved" ? "已批准" : "已驳回")}
-            >
-              {decision === "approved" ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-              提交决定
-            </Button>
-          </>
-        }
-      >
-        {target ? (
-          <div className="space-y-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-              <p className="font-medium">风险等级：{statusLabel(target.risk_level)}</p>
-              <p className="mt-1">{target.summary}</p>
-              <p className="mt-2 text-slate-500">
-                实体 {target.entity_type} / {target.entity_id.slice(0, 8)}… · 类型 {target.task_type}
-              </p>
+        <section id="approval-details" className="card approval-details" aria-labelledby="approval-detail-heading">
+          <div className="operations-panel-heading">
+            <div><h2 id="approval-detail-heading" tabIndex={-1} ref={detailHeading}>任务详情</h2></div>
+          </div>
+          {loading || loadError || !selected ? (
+            <p className="operations-empty-note">{loading ? "正在加载任务" : "暂无可查看的任务"}</p>
+          ) : (
+            <div className="approval-details-body">
+              <div className="approval-detail-title">
+                <h3>{selected.title}</h3>
+                <div className="product-badges"><Badge value={selected.status} /><Badge value={selected.risk_level} label={"风险 " + statusLabel(selected.risk_level)} /></div>
+              </div>
+              <p className="approval-description">{selected.summary}</p>
+              <dl className="approval-metadata">
+                <div><dt>类型</dt><dd>{TASK_LABELS[selected.task_type] ?? selected.task_type}</dd></div>
+                <div><dt>发起时间</dt><dd>{datetime(selected.created_at)}</dd></div>
+                <div><dt>申请人</dt><dd>{selected.requested_by}</dd></div>
+                <div><dt>业务对象</dt><dd>{selected.entity_type} <code>{selected.entity_id.slice(0, 8)}</code></dd></div>
+                {selected.workflow_run_id ? <div><dt>关联工作流</dt><dd><code>{selected.workflow_run_id}</code></dd></div> : null}
+                {selected.decided_by ? <div><dt>决定人</dt><dd>{selected.decided_by}</dd></div> : null}
+                {selected.decided_at ? <div><dt>处理时间</dt><dd>{datetime(selected.decided_at)}</dd></div> : null}
+              </dl>
+              {selected.decision_comment ? <div className="operations-notice"><strong>审批意见</strong><p>{selected.decision_comment}</p></div> : null}
+              {Object.keys(selected.payload ?? {}).length ? (
+                <details className="approval-payload">
+                  <summary>查看原始请求数据</summary>
+                  <pre>{JSON.stringify(selected.payload, null, 2)}</pre>
+                </details>
+              ) : null}
+              {allowDecision && selected.status === "pending" ? (
+                <div className="approval-decision">
+                  {!drafting ? (
+                    <Button onClick={() => setDrafting(true)}><ClipboardCheck size={16} aria-hidden="true" /> 处理审批</Button>
+                  ) : (
+                    <form onSubmit={(event) => { event.preventDefault(); if (decision && !deciding) void run("decision", submitDecision); }}>
+                      <fieldset disabled={deciding}>
+                        <legend>审批决定</legend>
+                        <p>{approvalEffect(selected)}</p>
+                        <div className="approval-options">
+                          {DECISIONS.map(({ value, icon: Icon, label }, index) => (
+                            <label key={value} data-selected={decision === value} data-decision={value}>
+                              <input ref={index === 0 ? decisionStart : undefined} type="radio" name="approval-decision" value={value} checked={decision === value} onChange={() => setDecision(value)} required />
+                              <Icon size={15} aria-hidden="true" /> {label}
+                            </label>
+                          ))}
+                        </div>
+                        <Field label="审批意见"><Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="填写审批依据或驳回原因" /></Field>
+                      </fieldset>
+                      <ErrorBanner message={error} onClose={clearError} />
+                      <div className="approval-decision-actions">
+                        <Button type="button" variant="secondary" disabled={deciding} onClick={() => { resetDecision(); detailHeading.current?.focus(); }}>取消</Button>
+                        <Button type="submit" variant={decision === "rejected" ? "danger" : "primary"} disabled={!decision} loading={deciding}>提交决定</Button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ) : null}
             </div>
-
-            <Field label="决定" hint="批准后立即执行导出节点并产出文件上架包（未接平台时不伪造已发布）。">
-              <div className="flex gap-2">
-                <Button
-                  variant={decision === "approved" ? "primary" : "secondary"}
-                  className="flex-1"
-                  onClick={() => setDecision("approved")}
-                >
-                  批准
-                </Button>
-                <Button
-                  variant={decision === "rejected" ? "danger" : "secondary"}
-                  className="flex-1"
-                  onClick={() => setDecision("rejected")}
-                >
-                  驳回
-                </Button>
-              </div>
-            </Field>
-
-            <Field label="审批意见" hint="会写入 approval_tasks.decision_comment 与 audit_logs。">
-              <Textarea
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="例如：标题合规，价格与成本核算无误，放行导出。"
-              />
-            </Field>
-
-            {Object.keys(target.payload ?? {}).length > 0 ? (
-              <div>
-                <p className="label">审批载荷（后端真实记录）</p>
-                <pre className="max-h-56 overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
-                  {JSON.stringify(target.payload, null, 2)}
-                </pre>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </Modal>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

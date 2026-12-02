@@ -47,7 +47,10 @@ async def collect() -> tuple[list[dict], list[dict], dict[str, int]]:
     answerable: list[dict] = []
     unanswerable: list[dict] = []
     # Anything that changes a denominator is counted, never skipped silently.
-    stats = {"no_hits": 0, "degraded": 0, "dim_mismatch": 0, "missing_vector": 0, "total": 0}
+    stats = {
+        "no_hits": 0, "degraded": 0, "dim_mismatch": 0, "missing_vector": 0, "total": 0,
+        "excluded_answerable": 0, "excluded_unanswerable": 0,
+    }
     try:
         Base.metadata.create_all(engine)
         with Session(engine) as db:
@@ -71,14 +74,19 @@ async def collect() -> tuple[list[dict], list[dict], dict[str, int]]:
                             db, tenant_id=tenant.id, kb_id=kb.id, query=query, top_k=RERANK_CANDIDATE_K,
                             override_embed_provider="ollama", with_meta=True,
                         )
-                        if meta.get("degraded"):
-                            # A degraded run means the dense channel did not participate, so the
-                            # fused score is lexical only and not comparable with the rest.
+                        degraded = bool(meta.get("degraded"))
+                        mismatched = bool(meta.get("dim_mismatch_chunks"))
+                        if degraded:
                             stats["degraded"] += 1
-                        if meta.get("dim_mismatch_chunks"):
+                        if mismatched:
                             stats["dim_mismatch"] += 1
                         if not hits:
                             stats["no_hits"] += 1
+                        # Lexical fallback and unmatched chunks can emit a numeric zero placeholder.
+                        # Exclude these queries from both score tables to keep the cohort comparable.
+                        if not hits or degraded or mismatched:
+                            key = "excluded_unanswerable" if group == "unanswerable" else "excluded_answerable"
+                            stats[key] += 1
                             continue
                         raw_vector = hits[0].get("vector_score")
                         if raw_vector is None:
@@ -113,13 +121,10 @@ def main() -> int:
     print(f"scanned: {stats['total']} queries | no candidates: {stats['no_hits']} | "
           f"degraded runs: {stats['degraded']} | dim mismatch: {stats['dim_mismatch']} | "
           f"missing vector_score: {stats['missing_vector']}")
-    accounted = len(answerable) + len(unanswerable) + stats["no_hits"]
-    if accounted != stats["total"]:
-        print(f"WARNING: {stats['total'] - accounted} queries were neither scored nor counted")
-    if stats["degraded"] or stats["dim_mismatch"]:
-        print("WARNING: some runs did not use the dense channel, so fused scores are not comparable")
-    if stats["no_hits"]:
-        print("WARNING: queries with no candidates are excluded from both groups above")
+    excluded = stats["excluded_answerable"] + stats["excluded_unanswerable"]
+    if excluded:
+        print(f"WARNING: excluded {stats['excluded_answerable']} answerable and "
+              f"{stats['excluded_unanswerable']} unanswerable queries from both score tables")
     print()
     ans_scores = [row["score"] for row in answerable]
     unans_scores = [row["score"] for row in unanswerable]
@@ -128,6 +133,7 @@ def main() -> int:
     if len(ans_vec) != len(answerable) or len(unans_vec) != len(unanswerable):
         print(f"WARNING: cosine scan uses {len(ans_vec)}/{len(answerable)} answerable and "
               f"{len(unans_vec)}/{len(unanswerable)} unanswerable rows (missing vector_score)\n")
+    incomplete = excluded or stats["missing_vector"] or not ans_vec or not unans_vec
 
     print("-- fused score (`score`) --")
     print(describe("answerable  ", ans_scores))
@@ -160,6 +166,9 @@ def main() -> int:
         utility = blocked_rate - 2.0 * kill_rate
         if best is None or utility > best[1]:
             best = (thr, utility, blocked_rate, kill_rate)
+    if incomplete:
+        print("WARNING: incomplete score coverage; no threshold recommendation")
+        return 1
     if best:
         print(f"\nbest utility point: cosine>={best[0]:.2f} refuses {best[2]:.1%} of unanswerable, costs {best[3]:.1%} of answerable")
     return 0

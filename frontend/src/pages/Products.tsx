@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, FileUp, Play, PlugZap, RefreshCw, Search, Send, UploadCloud } from "lucide-react";
+import { ArrowUpRight, Download, FileUp, Play, PlugZap, RefreshCw, Search, Send, UploadCloud } from "lucide-react";
 import { api, download } from "../lib/api";
 import type {
   ChannelProbeResult,
@@ -19,7 +19,6 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   EmptyState,
   ErrorBanner,
   Field,
@@ -28,6 +27,7 @@ import {
   PageHeader,
   Select,
   Spinner,
+  StatusFilter,
   Textarea,
   useAsyncAction,
   useToast,
@@ -41,13 +41,15 @@ const PUBLISH_LABEL: Record<string, string> = {
   exported_file_only: "仅本地文件产物",
 };
 
-// The backend records a platform's explicit business rejection under `failed` as well, and the
-// two need different operator actions: a rejection means fix the listing, an unconfirmed
-// response means check the seller console. Tell them apart by the reason the backend stored.
-function publishLabel(status: string, errorMessage?: string): string | undefined {
-  if (status === "failed" && (errorMessage ?? "").includes("业务状态为拒绝")) {
-    return "平台已拒绝（未上架）";
-  }
+const PUBLISH_FAILURE_LABEL: Record<string, string> = {
+  platform_rejected: "平台已拒绝本次提交",
+  network_error: "网络异常，结果未确认",
+  http_error: "平台返回 HTTP 错误",
+  accepted_without_identifier: "平台已响应，缺少受理编号",
+};
+
+function publishLabel(status: string, reason?: string): string | undefined {
+  if (status === "failed" && reason && PUBLISH_FAILURE_LABEL[reason]) return PUBLISH_FAILURE_LABEL[reason];
   return PUBLISH_LABEL[status];
 }
 
@@ -62,11 +64,14 @@ const VERDICT_LABEL: Record<string, string> = {
   unsupported: "无法探测",
 };
 
-function verdictTone(verdict: string): string {
-  if (verdict === "ok") return "border-emerald-200 bg-emerald-50 text-emerald-800";
-  if (verdict === "not_configured" || verdict === "unsupported") return "border-slate-200 bg-slate-50 text-slate-600";
-  return "border-rose-200 bg-rose-50 text-rose-800";
-}
+const PRODUCT_FILTERS = [
+  { value: "", label: "全部" },
+  { value: "imported", label: "已导入" },
+  { value: "waiting_approval", label: "待审批" },
+  { value: "approved", label: "已批准" },
+  { value: "rejected", label: "已驳回" },
+  { value: "exported", label: "已导出" },
+];
 
 const SAMPLE_IMPORT = JSON.stringify(
   [
@@ -92,12 +97,16 @@ const SAMPLE_IMPORT = JSON.stringify(
 export function ProductsPage() {
   const { me } = useAuth();
   const editable = canWrite(me);
+  const canProbe = me?.role === "admin" || me?.role === "operator";
   const { run, busy, error, clearError } = useAsyncAction();
 
   const [rows, setRows] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const requestSequence = useRef(0);
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const activeStatus = useRef("");
 
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState(SAMPLE_IMPORT);
@@ -110,6 +119,8 @@ export function ProductsPage() {
   // ---- marketplace publish ----
   const toast = useToast();
   const [channels, setChannels] = useState<PublishChannelStatus[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(true);
+  const [channelError, setChannelError] = useState("");
   const [publishFor, setPublishFor] = useState<Product | null>(null);
   const [publishChannel, setPublishChannel] = useState("csv_file");
   const [publishResult, setPublishResult] = useState<PublishResult | null>(null);
@@ -122,27 +133,47 @@ export function ProductsPage() {
   const [probeResults, setProbeResults] = useState<Record<string, ChannelProbeResult>>({});
 
   const load = useCallback(async () => {
+    const request = ++requestSequence.current;
     setLoading(true);
+    setLoadError("");
     try {
       const data = await api.get<Product[]>("/products", {
-        status: statusFilter || undefined,
+        status: activeStatus.current || undefined,
       });
-      setRows(data);
+      if (request === requestSequence.current) setRows(data);
     } catch (err) {
-      setKeyword("");
-      throw err;
+      if (request === requestSequence.current) setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
-    load().catch(() => setLoading(false));
-    api
-      .get<PublishChannelStatus[]>("/products/publish/channels")
-      .then(setChannels)
-      .catch(() => setChannels([]));
-  }, [load]);
+    void load();
+    return () => { requestSequence.current += 1; };
+  }, [load, statusFilter]);
+
+  function filterByStatus(value: string) {
+    if (value === activeStatus.current) return;
+    activeStatus.current = value;
+    requestSequence.current += 1;
+    setLoading(true);
+    setStatusFilter(value);
+  }
+
+  const loadChannels = useCallback(async () => {
+    setChannelsLoading(true);
+    setChannelError("");
+    try {
+      setChannels(await api.get<PublishChannelStatus[]>("/products/publish/channels"));
+    } catch (err) {
+      setChannelError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChannelsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadChannels(); }, [loadChannels]);
 
   const filtered = rows.filter((p) => {
     if (!keyword.trim()) return true;
@@ -256,14 +287,15 @@ export function ProductsPage() {
       setPublishResult(res);
       if (dryRun) return;
       const status = res.publish?.delivery_status ?? "";
-      const label = publishLabel(status, res.publish?.error_message) ?? status;
-      if (status === "delivered") {
+      const label = publishLabel(status, res.publish?.reason || res.reason) ?? status;
+      if (res.skipped) {
+        toast.push(status === "delivered" ? "success" : "error", res.reason);
+      } else if (status === "delivered") {
         toast.push("success", `已推送到 ${publishChannel}：${label}`);
       } else if (status === "exported_file_only") {
         toast.push("success", `已生成上架文件：${label}`);
       } else {
-        // A refused publish is a real outcome, not an error dialog to dismiss.
-        toast.push("error", `${publishChannel} 未上架：${label}${res.publish?.error_message ? ` — ${res.publish.error_message.slice(0, 80)}` : ""}`);
+        toast.push("error", `${publishChannel}：${label}${res.publish?.error_message ? ` — ${res.publish.error_message.slice(0, 80)}` : ""}`);
       }
       await loadPublishExports(publishFor.id);
       await load();
@@ -275,253 +307,163 @@ export function ProductsPage() {
   }
 
   return (
-    <div>
+    <div className="operations-page">
       <PageHeader
         title="商品管理"
-        description="商品导入 → 校验 → AI 文案 → 多语言 → 合规检查 → 人工审批 → 导出上架包（工作流 A）"
+        description="管理商品草稿、合规状态和渠道上架。"
         actions={
           <>
-            <Button variant="secondary" onClick={() => load()} loading={loading}>
-              <RefreshCw className="h-3.5 w-3.5" /> 刷新
+            <Button variant="secondary" onClick={() => void Promise.all([load(), loadChannels()])} loading={loading || channelsLoading}>
+              <RefreshCw size={15} aria-hidden="true" /> 刷新
             </Button>
             <Button onClick={() => setImportOpen(true)} disabled={!editable}>
-              <FileUp className="h-3.5 w-3.5" /> 导入商品
+              <FileUp size={15} aria-hidden="true" /> 导入商品
             </Button>
           </>
         }
       />
-
-      {!editable ? (
-        <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          当前角色为「{me?.role}」，仅可查看商品；导入与工作流触发需要 write 权限。
-        </div>
-      ) : null}
+      {!editable ? <p className="operations-notice">当前角色仅可查看商品。导入和上架操作需要运营权限。</p> : null}
       <ErrorBanner message={error} onClose={clearError} />
 
-      <Card>
-        <CardHeader
-          title={`商品草稿（${filtered.length} / ${rows.length}）`}
-          extra={
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="搜索 SKU / 标题 / 品牌"
-                  className="input w-56 pl-7"
-                />
-              </div>
-              <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-36">
-                <option value="">全部状态</option>
-                <option value="imported">已导入</option>
-                <option value="waiting_approval">待审批</option>
-                <option value="approved">已批准</option>
-                <option value="rejected">已驳回</option>
-                <option value="exported">已导出</option>
-              </Select>
-            </div>
-          }
-        />
-        {loading ? (
-          <Spinner />
-        ) : filtered.length === 0 ? (
+      <Card className="product-catalogue">
+        <div className="operations-panel-heading">
+          <div>
+            <h2>商品草稿</h2>
+            {!loading && !loadError ? <p aria-live="polite">显示 {num(filtered.length)} 件商品</p> : null}
+          </div>
+          <label className="operations-search">
+            <Search size={16} aria-hidden="true" />
+            <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-label="搜索商品" placeholder="搜索 SKU、标题或品牌" />
+          </label>
+        </div>
+        <div className="operations-toolbar">
+          <StatusFilter label="商品状态" options={PRODUCT_FILTERS} value={statusFilter} onChange={filterByStatus} />
+          <Link to="/approvals" className="overview-link">人工审批 <ArrowUpRight size={14} aria-hidden="true" /></Link>
+        </div>
+        {loading ? <Spinner label="正在加载商品…" /> : loadError ? (
+          <CardBody><ErrorBanner message={loadError} /><Button variant="secondary" onClick={() => void load()}>重试加载商品</Button></CardBody>
+        ) : !filtered.length ? (
           <CardBody>
             <EmptyState
-              title="暂无商品"
-              hint="通过「导入商品」粘贴 JSON 数组，或上传 CSV/Excel 触发导入与确定性校验。"
+              title={keyword || statusFilter ? "没有匹配的商品" : "暂无商品"}
+              hint={keyword || statusFilter ? "可尝试修改关键词或切换状态。" : "通过 JSON、CSV 或 Excel 导入商品草稿。"}
+              action={keyword || statusFilter ? (
+                <Button variant="secondary" onClick={() => { setKeyword(""); filterByStatus(""); }}>清除筛选</Button>
+              ) : undefined}
             />
           </CardBody>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="th">SKU</th>
-                  <th className="th">源标题</th>
-                  <th className="th">类目 / 品牌</th>
-                  <th className="th text-right">成本</th>
-                  <th className="th text-right">售价</th>
-                  <th className="th text-right">库存</th>
-                  <th className="th">语言</th>
-                  <th className="th">状态</th>
-                  <th className="th">合规</th>
-                  <th className="th">数据来源</th>
-                  <th className="th">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/60">
-                    <td className="td whitespace-nowrap font-mono text-xs">{p.sku}</td>
-                    <td className="td max-w-[18rem]">
-                      <button className="text-left hover:text-brand-700 hover:underline" onClick={() => openDetail(p)}>
-                        {p.source_title}
-                      </button>
-                    </td>
-                    <td className="td text-xs text-slate-500">
-                      {p.category}
-                      {p.brand ? ` · ${p.brand}` : ""}
-                    </td>
-                    <td className="td text-right tabular-nums">{money(p.cost_amount, p.currency)}</td>
-                    <td className="td text-right tabular-nums">{money(p.base_price, p.currency)}</td>
-                    <td className="td text-right tabular-nums">{num(p.stock_qty)}</td>
-                    <td className="td text-xs">
-                      {(p.target_languages ?? []).join(" / ") || "—"}
-                      {p.generated_languages?.length ? (
-                        <span className="ml-1 text-emerald-600">✓{p.generated_languages.length}</span>
-                      ) : null}
-                    </td>
-                    <td className="td">
-                      <Badge value={p.status} />
-                    </td>
-                    <td className="td">
-                      <Badge value={p.compliance_status} />
-                      {p.compliance_issues?.length ? (
-                        <span className="ml-1 text-xs text-rose-600">{p.compliance_issues.length} 项</span>
-                      ) : null}
-                    </td>
-                    <td className="td">
-                      <Badge value={p.data_origin} />
-                    </td>
-                    <td className="td">
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          variant="secondary"
-                          className="px-2 py-1 text-xs"
-                          disabled={!editable}
-                          loading={busy === `wf-${p.id}`}
-                          onClick={() => run(`wf-${p.id}`, () => runListingWorkflow(p))}
-                        >
-                          <Play className="h-3 w-3" /> 跑工作流 A
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          className="px-2 py-1 text-xs"
-                          disabled={!editable || !["approved", "exported"].includes(p.status)}
-                          title={
-                            !["approved", "exported"].includes(p.status)
-                              ? "仅已批准商品可上架"
-                              : "选择渠道推送到平台"
-                          }
-                          onClick={() => void openPublish(p)}
-                        >
-                          <UploadCloud className="h-3 w-3" /> 上架
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          className="px-2 py-1 text-xs"
-                          disabled={!editable || !["approved", "exported"].includes(p.status)}
-                          title={
-                            !["approved", "exported"].includes(p.status)
-                              ? "仅已批准商品可导出上架包"
-                              : "导出 CSV 上架包"
-                          }
-                          loading={busy === `ex-${p.id}`}
-                          onClick={() => run(`ex-${p.id}`, () => exportProduct(p), "上架包已导出")}
-                        >
-                          <Download className="h-3 w-3" /> 导出
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+          <div className="product-table-wrap">
+            <table className="product-table" aria-label="商品草稿列表" role="table">
+              <thead role="rowgroup"><tr role="row">
+                <th className="th" scope="col" role="columnheader">商品 / SKU</th>
+                <th className="th product-number" scope="col" role="columnheader">售价 / 成本</th>
+                <th className="th product-number" scope="col" role="columnheader">库存</th>
+                <th className="th" scope="col" role="columnheader">本地化</th>
+                <th className="th" scope="col" role="columnheader">审批与合规</th>
+                <th className="th" scope="col" role="columnheader">操作</th>
+              </tr></thead>
+              <tbody role="rowgroup">
+                {filtered.map((product) => {
+                  const approved = product.status === "approved" || product.status === "exported";
+                  return (
+                    <tr key={product.id} data-sku={product.sku} role="row">
+                      <td className="td product-identity" role="cell">
+                        <button type="button" className="product-name" onClick={() => void openDetail(product).catch((err) => toast.push("error", String(err)))}>{product.source_title}</button>
+                        <span className="product-sku">{product.sku}</span>
+                        <span className="product-meta">{[product.category, product.brand].filter(Boolean).join(" · ")}</span>
+                      </td>
+                      <td className="td product-price product-number" role="cell">
+                        <span className="product-mobile-label" aria-hidden="true">售价</span>
+                        <strong>{money(product.base_price, product.currency)}</strong>
+                        <span className="product-meta">成本 {money(product.cost_amount, product.currency)}</span>
+                      </td>
+                      <td className="td product-stock product-number" role="cell">
+                        <span className="product-mobile-label" aria-hidden="true">库存</span>
+                        <strong>{num(product.stock_qty)}</strong>
+                      </td>
+                      <td className="td product-language" role="cell">
+                        <span className="product-mobile-label" aria-hidden="true">本地化</span>
+                        {(product.target_languages ?? []).join(" / ") || "—"}
+                        {product.generated_languages?.length ? <span className="product-meta">已生成 {num(product.generated_languages.length)} 种</span> : null}
+                      </td>
+                      <td className="td product-readiness" role="cell">
+                        <div className="product-badges">
+                          <Badge value={product.status} />
+                          <Badge value={product.compliance_status} label={"合规 · " + statusLabel(product.compliance_status)} />
+                          <Badge value={product.data_origin} />
+                        </div>
+                        {product.compliance_issues?.length ? <span className="product-meta">{num(product.compliance_issues.length)} 项合规问题</span> : null}
+                      </td>
+                      <td className="td product-actions-cell" role="cell">
+                        <div className="product-actions">
+                          <Button variant="secondary" disabled={!editable} loading={busy === "wf-" + product.id} onClick={() => run("wf-" + product.id, () => runListingWorkflow(product))}>
+                            <Play size={13} aria-hidden="true" /> 运行工作流
+                          </Button>
+                          <Button variant={approved ? "primary" : "secondary"} disabled={!editable || !approved} title={approved ? "选择上架渠道" : "通过审批后可上架"} onClick={() => void openPublish(product)}>
+                            <UploadCloud size={14} aria-hidden="true" /> 上架
+                          </Button>
+                          <Button variant="secondary" disabled={!editable || !approved} title={approved ? "导出 CSV 上架包" : "通过审批后可导出"} loading={busy === "ex-" + product.id} onClick={() => run("ex-" + product.id, () => exportProduct(product), "上架包已导出")}>
+                            <Download size={14} aria-hidden="true" /> 导出
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Card>
 
-      <Card className="mt-4">
-        <CardHeader
-          title="上架渠道（后端真实凭据状态）"
-          extra={<span className="text-xs text-slate-500">GET /products/publish/channels</span>}
-        />
-        <CardBody>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {channels.map((c) => {
-              const probe = probeResults[c.channel];
+      <Card className="channel-directory">
+        <div className="operations-panel-heading">
+          <div><h2>上架渠道</h2><p>渠道配置与最近一次连接测试</p></div>
+        </div>
+        {channelsLoading ? <Spinner label="正在加载渠道…" /> : channelError ? (
+          <CardBody><ErrorBanner message={channelError} /><Button variant="secondary" onClick={() => void loadChannels()}>重试加载渠道</Button></CardBody>
+        ) : (
+          <ul aria-label="上架渠道列表" className="channel-list">
+            {channels.map((channel) => {
+              const local = channel.channel === "csv_file";
+              const probe = probeResults[channel.channel];
+              const status = local ? "本地文件" : (probe ? VERDICT_LABEL[probe.verdict] ?? probe.verdict : channel.configured ? "已配置" : "未配置");
+              const tone = probe
+                ? probe.verdict === "ok" ? "configured" : ["not_configured", "unsupported"].includes(probe.verdict) ? "muted" : "error"
+                : !local && channel.configured ? "configured" : "muted";
               return (
-                <li
-                  key={c.channel}
-                  className={
-                    probe
-                      ? `rounded-lg border px-3 py-2 text-xs ${verdictTone(probe.verdict)}`
-                      : c.configured
-                        ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
-                        : "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-                  }
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{c.label}</span>
-                    <span className="font-mono text-[11px] text-slate-500">{c.channel}</span>
+                <li key={channel.channel} className="channel-row">
+                  <div className="channel-description">
+                    <h3>{channel.label}</h3>
+                    <p>{probe ? probe.detail : local ? "导出 CSV/JSON 文件" : channel.configured ? channel.note : "缺少 " + channel.missing.join("、")}</p>
+                    {probe?.probe_url ? <p className="channel-endpoint">{probe.sent ? "已请求 " : "未请求 "}{probe.probe_url}</p> : null}
                   </div>
-                  <p className="mt-1">{probe ? probe.detail : c.note}</p>
-                  {probe?.probe_url ? (
-                    <p className="mt-1 break-all font-mono text-[11px] opacity-80">
-                      {probe.sent ? "已发送 " : "未发送 "}
-                      {probe.probe_url}
-                    </p>
+                  <span className="channel-state" data-tone={tone}>{status}{probe?.http_status ? " · HTTP " + probe.http_status : ""}</span>
+                  {!local ? (
+                    <Button
+                      variant="secondary"
+                      loading={probeBusy === channel.channel}
+                      disabled={!!probeBusy || !canProbe}
+                      title={canProbe ? "执行只读连接测试" : "当前角色无法测试渠道连接"}
+                      onClick={() => void testChannel(channel.channel)}
+                    >
+                      <PlugZap size={14} aria-hidden="true" /> 测试连接
+                    </Button>
                   ) : null}
-                  {probe?.verdict && probe.verdict !== "not_configured" ? (
-                    <p className="mt-1 font-medium">
-                      {VERDICT_LABEL[probe.verdict] ?? probe.verdict}
-                      {probe.http_status ? ` · HTTP ${probe.http_status}` : ""}
-                    </p>
-                  ) : null}
-                  <Button
-                    variant="secondary"
-                    className="mt-2 px-2 py-1 text-xs"
-                    loading={probeBusy === c.channel}
-                    disabled={c.channel === "csv_file" || !["admin", "operator"].includes(me?.role ?? "")}
-                    title={
-                      c.channel === "csv_file"
-                        ? "本地文件渠道不涉及网络连通性"
-                        : !["admin", "operator"].includes(me?.role ?? "")
-                          ? "仅 admin / operator 可执行连通性探测"
-                          : "发一次只读请求验证凭据"
-                    }
-                    onClick={() => void testChannel(c.channel)}
-                  >
-                    <PlugZap className="h-3 w-3" /> 测试连接
-                  </Button>
                 </li>
               );
             })}
-            {channels.length === 0 ? (
-              <li className="text-xs text-slate-500">渠道状态接口未返回数据。</li>
-            ) : null}
+            {!channels.length ? <li className="operations-empty-note">暂无渠道配置</li> : null}
           </ul>
-          <p className="mt-3 text-xs text-slate-500">
-            探测只发一次只读 GET（shop.json / marketplaceParticipations / inventory_item），不会改动店铺数据；未配置渠道一个请求都不发。
-          </p>
-        </CardBody>
+        )}
       </Card>
 
-      <Card className="mt-4">
-        <CardHeader
-          title="工作流 A 说明"
-          extra={
-            <Link to="/approvals" className="text-xs text-brand-600 hover:underline">
-              前往审批中心
-            </Link>
-          }
-        />
-        <CardBody className="grid gap-3 text-xs text-slate-600 sm:grid-cols-2">
-          <p>
-            <span className="font-medium text-slate-800">1. 校验：</span>SKU/成本/价格/币种由确定性代码校验，不通过会被拒绝并返回原因。
-          </p>
-          <p>
-            <span className="font-medium text-slate-800">2. 生成：</span>标题、卖点、多语言本地化由 LLM 生成，受 Schema 约束。
-          </p>
-          <p>
-            <span className="font-medium text-slate-800">3. 审批门禁：</span>工作流执行到审批节点会暂停，状态变为 waiting_approval。
-          </p>
-          <p>
-            <span className="font-medium text-slate-800">4. 导出：</span>仅 approved 商品可导出；未接入真实平台 API 时只产出文件包，不伪造已发布。
-          </p>
-        </CardBody>
-      </Card>
+      <details className="operations-help">
+        <summary>商品上架流程</summary>
+        <p>导入后可运行工作流生成多语言文案并检查合规。审核员通过后可导出上架包，再选择渠道提交。</p>
+        <Link to="/approvals" className="overview-link">前往人工审批 <ArrowUpRight size={14} aria-hidden="true" /></Link>
+      </details>
 
       <Modal
         open={importOpen}
@@ -641,7 +583,7 @@ export function ProductsPage() {
                     <Badge
                       value={publishResult.publish.delivery_status}
                       label={
-                        publishLabel(publishResult.publish.delivery_status, publishResult.publish.error_message) ??
+                        publishLabel(publishResult.publish.delivery_status, publishResult.publish.reason || publishResult.reason) ??
                         statusLabel(publishResult.publish.delivery_status)
                       }
                     />
@@ -702,7 +644,7 @@ export function ProductsPage() {
                       <span className="font-medium">{e.channel_label}</span>
                       <Badge
                         value={e.delivery_status}
-                        label={publishLabel(e.delivery_status, e.error_message) ?? statusLabel(e.delivery_status)}
+                        label={publishLabel(e.delivery_status, e.reason) ?? statusLabel(e.delivery_status)}
                       />
                       {e.http_status ? <span className="font-mono">HTTP {e.http_status}</span> : null}
                       {e.external_id ? <span className="font-mono">id={e.external_id}</span> : null}

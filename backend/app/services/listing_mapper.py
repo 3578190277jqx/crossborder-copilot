@@ -314,12 +314,11 @@ def _amazon(payload: dict[str, Any], loc: dict[str, Any], options: dict[str, Any
         headers={"x-amz-access-token": options["access_token"], "Content-Type": "application/json"},
         body={
             "productType": options.get("product_type") or "PRODUCT",
-            # VALIDATION_PREVIEW never creates a live listing; only a human switches this.
             "requirements": options.get("requirements") or "LISTING",
             "attributes": attributes,
         },
         docs_ref=_DOCS["amazon_sp_api"],
-        external_id_path=("sku",),
+        external_id_path=("submissionId",),
     )
 
 

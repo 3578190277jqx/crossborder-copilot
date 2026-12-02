@@ -1,3 +1,5 @@
+@import "./workspace.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -13,22 +15,28 @@ body,
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  color: #202e34;
+  background: #edf2f3;
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid #176879;
+  outline-offset: 3px;
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-xl border border-slate-200 bg-white;
   }
   .card-header {
-    @apply flex items-center justify-between border-b border-slate-100 px-5 py-3;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5;
   }
   .card-title {
-    @apply text-sm font-semibold text-slate-800;
+    @apply text-base font-semibold text-slate-800;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
     @apply btn bg-brand-600 text-white hover:bg-brand-700;
@@ -40,15 +48,15 @@ body {
     @apply btn border border-rose-200 bg-white text-rose-600 hover:bg-rose-50;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+    @apply min-h-9 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
   }
   .label {
     @apply mb-1 block text-xs font-medium text-slate-500;
   }
   .th {
-    @apply whitespace-nowrap px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply whitespace-nowrap px-4 py-2.5 text-left text-xs font-medium text-slate-600;
   }
   .td {
-    @apply px-4 py-2.5 text-sm text-slate-700 align-top;
+    @apply px-4 py-3 align-middle text-sm tabular-nums text-slate-700;
   }
 }

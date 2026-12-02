@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowRight, BarChart3, Box, Globe2, Loader2, ShieldCheck } from "lucide-react";
 import { useAuth } from "../state/auth";
 import { ErrorBanner, Field, Input } from "../components/ui";
 
@@ -33,36 +33,28 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid md:grid-cols-2">
-        <div className="hidden flex-col justify-between bg-brand-600 p-8 text-white md:flex">
-          <div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15 text-base font-bold">CB</div>
-            <h1 className="mt-6 text-2xl font-semibold leading-snug">CrossBorder Copilot</h1>
-            <p className="mt-2 text-sm text-brand-100">跨境电商 AI Agent 智能运营与流程自动化平台</p>
+    <div className="login-workspace">
+      <div className="login-sheet">
+        <aside className="login-intro" aria-label="关于工作台">
+          <div className="login-wordmark"><Globe2 size={23} aria-hidden="true" /> CrossBorder Copilot</div>
+          <div className="login-intro-main">
+            <p className="login-intro-title">跨境运营<br />工作台</p>
+            <p>查看经营数据、处理商品上架与客服待办</p>
+            <ol className="login-flow" aria-label="商品上架流程">
+              <li><Box size={18} aria-hidden="true" />商品草稿</li>
+              <li><ShieldCheck size={18} aria-hidden="true" />人工审批</li>
+              <li><Globe2 size={18} aria-hidden="true" />渠道提交</li>
+            </ol>
           </div>
-          <ul className="mt-10 space-y-3 text-sm text-brand-50">
-            <li className="flex gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              利润、佣金、汇率由确定性代码计算，大模型只做理解与表达
-            </li>
-            <li className="flex gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              商品上架与退款建议强制人工审批，全链路可追溯
-            </li>
-            <li className="flex gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              模拟数据与真实数据严格区分，绝不伪造执行结果
-            </li>
-          </ul>
-          <p className="mt-10 text-xs text-brand-200">Phase 1 MVP · Modular Monolith</p>
-        </div>
+          <p className="login-intro-footer"><BarChart3 size={16} aria-hidden="true" /> 经营指标由后台统一计算，审批记录可追溯</p>
+        </aside>
 
-        <div className="p-8">
-          <h2 className="text-lg font-semibold text-slate-900">登录工作台</h2>
-          <p className="mt-1 text-sm text-slate-500">使用演示租户账号，数据来源标注为 simulated。</p>
+        <main className="login-form-area">
+          <div className="login-mobile-brand login-wordmark"><Globe2 size={21} aria-hidden="true" /> CrossBorder Copilot</div>
+          <h1>登录工作台</h1>
+          <p className="login-form-help">使用团队账号登录，或选择下方演示账号</p>
 
-          <form onSubmit={submit} className="mt-5 space-y-3">
+          <form onSubmit={submit} className="login-form">
             <Field label="邮箱">
               <Input
                 type="email"
@@ -89,9 +81,9 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-4">
-            <p className="mb-2 text-xs font-medium text-slate-500">演示账号（点击填充）</p>
-            <div className="space-y-1.5">
+          <div className="login-demo">
+            <p>演示账号 <span>使用模拟数据</span></p>
+            <div>
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
@@ -100,15 +92,15 @@ export function LoginPage() {
                     setEmail(acc.email);
                     setPassword(acc.password);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-1.5 text-left text-xs hover:border-brand-300 hover:bg-brand-50"
+                  className="login-demo-account"
                 >
-                  <span className="font-medium text-slate-700">{acc.label}</span>
-                  <span className="text-slate-400">{acc.hint}</span>
+                  <strong>{acc.label}</strong>
+                  <span>{acc.hint}</span>
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

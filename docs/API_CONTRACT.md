@@ -189,13 +189,12 @@
   - `exported_file_only` — 写出本地 CSV/JSON，未接触任何外部系统
   - `not_configured` — 缺凭据，**未发送任何请求**（`http_status` 为 `null`）
   - `rejected` — 字段校验未通过或渠道当前缺少此商品类型需要的映射流程，**未发送**。
-  - `delivered` — 平台返回 2xx、其**业务状态未表示拒绝**，且带回可核对编号。Shopify 响应指向草稿商品。
-  - `failed` — 网络异常、平台业务状态为拒绝、或响应无法确认送达。三种情况的 `reason` 分别为 `network_error` / `platform_rejected` / `unconfirmed_response`，均保留 `http_status`。
-- 2xx 不等于送达：Amazon Listings Items 在拒绝时会返回 `200 {"sku": ..., "status": "INVALID", "issues": [...]}`。此时 `delivery_status=failed`、`reason=platform_rejected`、`external_id` 为空串，`error_message` 会带上平台自己的 `issues[].code` 与 `message`；商品状态**不会**推进为 `exported`。
-- Amazon 的业务状态是判定依据：`status` ∈ `ACCEPTED`/`VALID`/`SUCCESS`/`OK`/`PUBLISHED`/`ACTIVE` 视为接受；∈ `INVALID`/`REJECTED`/`FAILED`/`ERROR`/`DENIED`/`CANCELLED` 视为拒绝；缺失或未识别时按未确认处理（`reason=unconfirmed_response`），即使响应里带了 SKU 也不记 `delivered`。
-- 业务状态为接受但缺编号时 `reason=accepted_without_identifier`，仍记 `failed`，需人工到平台后台核对。
+  - `delivered` — 2xx 响应按渠道规则确认已受理，并附可核对编号。Shopify 的编号指向草稿，Amazon 的编号指向提交回执。
+  - `failed` — `network_error`、`http_error`、`platform_rejected`、`unconfirmed_response` 或 `accepted_without_identifier`。有 HTTP 响应时保留 `http_status`，网络异常时为 `null`。即时结果的 `publish.reason` 与历史记录的 `reason` 都提供结构化原因。
+- Amazon 正式提交只有 `status=ACCEPTED` 且带有效 `submissionId` 时才记 `delivered`，`external_id` 保存 `submissionId`。受理之后可在平台跟踪后续处理。
+- Amazon 返回 `INVALID` 时记 `failed / platform_rejected`，保留 `issues` 中的代码、消息和 `attributeNames`，`external_id` 为空，商品状态不推进。`VALID` 仅表示预校验通过。`VALID`、缺少或未识别的状态记 `unconfirmed_response`，`ACCEPTED` 缺少有效编号时记 `accepted_without_identifier`。
 - `dry_run: true` **不写审计行、不发请求**。可组装请求时预览脱敏请求。缺凭据或映射被拒时，`preview.listing` 显示商品 SKU、图片、变体和数据来源，`preview.limitations` 显示渠道缺少的步骤。
-- 幂等：同一商品同一渠道已有 `delivered` 记录时返回 `skipped: true` 与原因；`force: true` 才会重推。
+- 幂等：同一商品同一渠道已有可确认的送达记录时返回 `skipped: true`。旧 Amazon 审计按保留的响应复核，明确未受理或仅预校验通过的记录可重新提交，证据不足的历史记录会暂停重推并提示人工核对。`force: true` 可显式重推。
 - 门禁：商品状态不是 `approved`/`exported` → **403** `商品 'X' 当前状态 'Y'，必须先通过人工审批才能上架`
 - 未知渠道 → **400** `未知渠道 'temu'，可选：csv_file, shopify, amazon_sp_api, tiktok_shop, ebay`
 ### 6.10 `GET /api/v1/products/{product_id}/exports`

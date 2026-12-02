@@ -70,6 +70,7 @@ class ListingExport(Base):
     file_path: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     # exported_file_only | not_configured | delivered | rejected | failed
     delivery_status: Mapped[str] = mapped_column(String(40), default="exported_file_only", nullable=False)
+    delivery_reason: Mapped[str] = mapped_column(String(40), default="", server_default="", nullable=False)
     external_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)

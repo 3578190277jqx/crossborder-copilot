@@ -7,6 +7,7 @@ response, and that a missing credential is recorded as `not_configured` rather t
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -627,7 +628,7 @@ def test_amazon_200_accepted_is_recorded_as_delivered(approved_product, monkeypa
 
     assert result["reason"] == "delivered"
     assert result["publish"]["delivery_status"] == pub.DELIVERED
-    assert result["publish"]["external_id"] == product.sku
+    assert result["publish"]["external_id"] == "sub-7f3"
     assert result["publish"]["http_status"] == 200
     db.refresh(product)
     assert product.status == "exported"
@@ -649,7 +650,7 @@ def test_amazon_200_invalid_is_a_rejection_not_a_delivery(approved_product, monk
                     {
                         "code": "90220",
                         "message": "Invalid value for list_price",
-                        "attributeName": "list_price",
+                        "attributeNames": ["purchasable_offer"],
                     },
                     {"code": "8560", "message": "Missing required attribute"},
                 ],
@@ -671,7 +672,9 @@ def test_amazon_200_invalid_is_a_rejection_not_a_delivery(approved_product, monk
     assert "拒绝" in message
     assert "90220" in message and "Invalid value for list_price" in message
     assert "list_price" in message
+    assert "purchasable_offer" in message
     assert "8560" in message
+    assert pub.list_exports(db, tenant_id=tenant.id, product_id=product.id)[0]["reason"] == "platform_rejected"
 
     db.refresh(product)
     assert product.status == "approved", "a rejected listing must not advance the product"
@@ -691,7 +694,7 @@ def test_amazon_200_without_confirming_identifier_is_not_delivered(approved_prod
 
     # A business state of ACCEPTED without any identifier still cannot be reconciled.
     monkeypatch.setattr(
-        httpx, "request", lambda *a, **k: httpx.Response(200, json={"status": "ACCEPTED"})
+        httpx, "request", lambda *a, **k: httpx.Response(200, json={"status": "ACCEPTED", "sku": product.sku})
     )
     accepted_without_id = pub.publish_listing(
         db, tenant_id=tenant.id, product_id=product.id, channel="amazon_sp_api", actor_id="tester"
@@ -702,7 +705,8 @@ def test_amazon_200_without_confirming_identifier_is_not_delivered(approved_prod
     assert product.status == "approved"
 
 
-def test_amazon_unknown_business_state_is_not_silently_delivered(approved_product, monkeypatch):
+@pytest.mark.parametrize("status", ["PENDING_REVIEW", "VALID", "OK"])
+def test_amazon_unknown_business_state_is_not_silently_delivered(approved_product, monkeypatch, status):
     """A status this code does not recognise must not be read as acceptance.
 
     The response carries a SKU, so the old identifier-only rule delivered it. Only the
@@ -713,7 +717,7 @@ def test_amazon_unknown_business_state_is_not_silently_delivered(approved_produc
         httpx,
         "request",
         lambda *args, **kwargs: httpx.Response(
-            200, json={"sku": product.sku, "status": "PENDING_REVIEW"}
+            200, json={"sku": product.sku, "status": status, "submissionId": "sub-fixture"}
         ),
     )
 
@@ -723,6 +727,38 @@ def test_amazon_unknown_business_state_is_not_silently_delivered(approved_produc
 
     assert result["publish"]["delivery_status"] == pub.FAILED
     assert result["reason"] == "unconfirmed_response"
-    assert "PENDING_REVIEW" in result["publish"]["error_message"]
+    assert status in result["publish"]["error_message"]
     db.refresh(product)
     assert product.status == "approved"
+
+
+@pytest.mark.parametrize("status", ["INVALID", "VALID", "ACCEPTED", "OK"])
+def test_legacy_amazon_audit_is_checked_before_claiming_previous_delivery(approved_product, monkeypatch, status):
+    db, tenant, product = _amazon_target(approved_product, monkeypatch)
+    product.status = "exported"
+    old_response = {"sku": product.sku, "status": status}
+    if status != "OK":
+        old_response["submissionId"] = "old-submission"
+    db.add(ListingExport(
+        tenant_id=tenant.id, product_id=product.id, channel="amazon_sp_api", export_format="api",
+        target_platform=product.target_platform, created_by="tester", delivery_status=pub.DELIVERED,
+        external_id=product.sku, http_status=200, response_excerpt=json.dumps(old_response),
+    ))
+    db.commit()
+
+    def submit(*args, **kwargs):
+        assert status in {"INVALID", "VALID"}, "a potentially accepted submission must not be repeated"
+        return httpx.Response(200, json={"sku": product.sku, "status": "ACCEPTED", "submissionId": "new-submission"})
+
+    monkeypatch.setattr(httpx, "request", submit)
+    result = pub.publish_listing(
+        db, tenant_id=tenant.id, product_id=product.id, channel="amazon_sp_api", actor_id="tester"
+    )
+    if status in {"INVALID", "VALID"}:
+        assert result["skipped"] is False
+        assert result["publish"]["external_id"] == "new-submission"
+    else:
+        assert result["skipped"] is True
+        expected_status = pub.DELIVERED if status == "ACCEPTED" else pub.FAILED
+        assert result["publish"]["delivery_status"] == expected_status
+        assert result["publish"]["external_id"] == ("old-submission" if status == "ACCEPTED" else "")

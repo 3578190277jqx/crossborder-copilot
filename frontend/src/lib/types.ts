@@ -173,6 +173,7 @@ export interface ListingExportRow {
   target_platform: string;
   /** exported_file_only | not_configured | rejected | delivered | failed */
   delivery_status: string;
+  reason?: string;
   external_id: string;
   http_status: number | null;
   error_message: string;

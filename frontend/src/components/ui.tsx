@@ -30,10 +30,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="max-w-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+        {description ? <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -57,11 +57,30 @@ export function CardBody({ children, className }: { children: ReactNode; classNa
   return <div className={cn("p-5", className)}>{children}</div>;
 }
 
+export function StatusFilter({ label, options, value, onChange, disabled }: {
+  label: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="work-status-filter" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button type="button" key={option.value} aria-pressed={value === option.value} disabled={disabled} onClick={() => onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ---------------- atoms ---------------- */
 
 export function Button({
   variant = "primary",
   loading,
+  disabled,
   children,
   className,
   ...rest
@@ -73,7 +92,7 @@ export function Button({
     ghost: "btn text-slate-600 hover:bg-slate-100",
   } as const;
   return (
-    <button className={cn(variants[variant], className)} disabled={rest.disabled || loading} {...rest}>
+    <button {...rest} className={cn(variants[variant], className)} disabled={disabled || loading}>
       {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
       {children}
     </button>
