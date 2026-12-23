@@ -2,6 +2,16 @@
 
 具备商业落地能力的跨境电商 AI Agent 智能运营与工作流自动化 SaaS 产品（Modular Monolith 架构）。
 
+## 流程演示
+
+**从退货咨询到退款审核**　买家用英文询问退货期限。客服检索 RTN-110 条款，起草带出处的答复。买家进一步要求退款时，系统创建人工审核任务，不直接执行退款。
+
+![从退货咨询到退款审核，16 秒循环动画](docs/demo/walkthrough.gif)
+
+[高清 MP4](docs/demo/walkthrough.mp4) · [模拟知识库](backend/scripts/data/rag_benchmark_v1.json) · [客服工作流](backend/app/workflows/cs_workflow.py)
+
+> 动画根据仓库业务逻辑绘制，使用模拟数据，界面为示意图。示例数据标记为 `data_origin="simulated"`。
+
 ## Phase 1 核心业务闭环
 1. **商品智能上架（Workflow A）**：CSV/Excel/JSON 导入 → 数据校验 → AI 标题/描述/SEO → 多语言本地化（EN/DE/JA/ES/FR）→ 规则+语义合规检查 → 人工审批 → 导出上架包。
 2. **RAG 智能客服（Workflow B）**：多语言消息接收 → 意图分类 → 租户隔离知识库检索（带来源引用）→ 确定性订单/物流查询 → 生成回复 → 置信度检查与转人工审批。
