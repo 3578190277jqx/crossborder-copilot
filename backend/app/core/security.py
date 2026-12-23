@@ -142,14 +142,19 @@ _FAKE_IP_NETWORK = ipaddress.ip_network("198.18.0.0/15")
 def _judge_model_endpoint_ip(
     provider: str, hostname: str, ip: Any, allow_local: bool
 ) -> tuple[bool, str] | None:
-    """Verdict for one address, or None when it is a proxy fake-ip that proves nothing."""
-    if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-        return False, f"模型端点 '{hostname}' 解析到禁止地址 {ip}"
-    if isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NETWORK:
+    """Backward-compatible wrapper around outbound_guard IP judgement."""
+    from app.core.outbound_guard import _judge_ip
+
+    ok, reason, is_fake = _judge_ip(
+        hostname,
+        ip,
+        allow_local=allow_local,
+        allow_fake_ip=True,
+        is_literal=False,
+    )
+    if is_fake:
         return None
-    if (ip.is_private or ip.is_loopback or ip.is_reserved) and not allow_local:
-        return False, f"提供商 '{provider}' 不允许解析到内网/回环地址 {ip}"
-    return True, "ok"
+    return ok, reason
 
 
 def validate_runtime_security_settings() -> None:
@@ -166,71 +171,37 @@ def validate_runtime_security_settings() -> None:
 
 
 def validate_model_base_url(provider: str, base_url: str) -> tuple[bool, str]:
-    """Validate optional custom model endpoint URL against metadata/non-HTTP SSRF targets.
+    """Validate optional custom model endpoint URL against SSRF targets.
 
-    Localhost/127.0.0.1 is permitted for `ollama` and local `openai_compatible` servers
-    (vLLM / LM Studio), while cloud metadata hosts (169.254.169.254, metadata.google.internal)
-    and non-HTTP schemes are always rejected.
-
-    Transparent proxies (Clash/mihomo fake-ip, OpenWrt dnsmasq) answer *every* A record with
-    the RFC 2544 benchmarking range 198.18.0.0/15, which `ipaddress` classifies as reserved.
-    Judging that as "internal" would make every cloud provider unconfigurable on such a
-    machine, so a domain resolving only into that range is treated as "resolution hidden by a
-    local proxy" and the range check is skipped. IP literals never get that exemption.
+    - Localhost/private addresses are permitted ONLY for `ollama` and local `openai_compatible`.
+    - Cloud metadata hosts, link-local, multicast, unspecified addresses, and DNS failures fail closed.
+    - Transparent-proxy fake-ip addresses (198.18.0.0/15) are accepted ONLY for allowlisted cloud
+      model hosts (and only in dev/test/local or when `OUTBOUND_ALLOW_FAKE_IP_PROXY=true`).
+    - Actual outbound HTTP requests also enforce resolve-once IP pinning via `PinnedAsyncHTTPTransport`.
     """
+    from app.core.outbound_guard import get_allowed_model_hosts, resolve_and_validate_outbound_url
+
     raw = (base_url or "").strip()
     if not raw:
         return True, "ok"
-    parsed = urlparse(raw)
-    if parsed.scheme not in ("http", "https"):
-        return False, f"模型 base_url 仅支持 http/https 协议，实际为 '{parsed.scheme or '空'}'"
-    hostname = (parsed.hostname or "").strip().lower()
-    if not hostname:
-        return False, "模型 base_url 缺少主机名"
-    if hostname in _METADATA_HOSTNAMES:
-        return False, f"禁止使用云元数据地址 '{hostname}' 作为模型端点"
-
+    settings = get_settings()
+    env = (settings.app_env or "development").strip().lower()
     allow_local = provider in ("ollama", "openai_compatible")
-    if hostname in ("localhost", "::1") or hostname.startswith("127."):
-        if allow_local:
-            return True, "ok"
-        return False, f"提供商 '{provider}' 不允许指向本地回环地址 '{hostname}'"
-
-    # An IP literal must be judged on itself: resolving it again would let a hostile resolver
-    # (or a fake-ip proxy) answer on its behalf.
-    try:
-        literal = ipaddress.ip_address(hostname)
-    except ValueError:
-        literal = None
-    if literal is not None:
-        verdict = _judge_model_endpoint_ip(provider, hostname, literal, allow_local)
-        if verdict is None:
-            return False, f"模型端点 '{hostname}' 位于代理保留段 198.18.0.0/15，请改用真实域名"
-        return verdict
-
-    try:
-        infos = socket.getaddrinfo(hostname, None)
-        ips = {info[4][0] for info in infos if info[4]}
-    except socket.gaierror:
-        # Unresolvable external hostname will fail at connection test, not treated as SSRF here
-        return True, "ok"
-
-    saw_fake_ip = False
-    for raw_ip in ips:
-        try:
-            ip = ipaddress.ip_address(raw_ip)
-        except ValueError:
-            continue
-        verdict = _judge_model_endpoint_ip(provider, hostname, ip, allow_local)
-        if verdict is None:
-            saw_fake_ip = True
-            continue
-        ok, reason = verdict
-        if not ok:
-            return ok, reason
-    if saw_fake_ip:
-        return True, "ok（本机代理 fake-ip，跳过 IP 段校验）"
-    return True, "ok"
+    allow_fake_ip = bool(settings.outbound_allow_fake_ip_proxy) or env in (
+        "development",
+        "dev",
+        "test",
+        "local",
+    )
+    ok, reason, _ips, _used_fake_ip = resolve_and_validate_outbound_url(
+        raw,
+        allow_http=True,
+        allow_local=allow_local,
+        allow_fake_ip_for_allowlisted=allow_fake_ip,
+        allowed_hosts=get_allowed_model_hosts(),
+        resolver=socket.getaddrinfo,
+    )
+    return ok, reason
 
 
 class LoginRateLimiter:

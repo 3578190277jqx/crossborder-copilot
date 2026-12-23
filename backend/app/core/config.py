@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     report_dispatch_max_attempts: int = 5
     # Only https is allowed outbound by default; enable http for local test receivers.
     webhook_allow_http: bool = False
+    # Outbound SSRF policy for custom LLM endpoints:
+    # - fake-ip proxy range (198.18.0.0/15) is allowed ONLY for allowlisted cloud hosts when
+    #   this flag is true (or in dev/test/local APP_ENV).
+    # - MODEL_OUTBOUND_ALLOWED_HOSTS adds comma-separated hostnames (or leading-dot suffixes).
+    outbound_allow_fake_ip_proxy: bool = False
+    model_outbound_allowed_hosts: str = ""
     # ---------------- Marketplace listing publish ----------------
     # Empty string == NOT_CONFIGURED. A channel with any missing credential is refused before a
     # request is built, so no code path can "pretend to publish".
@@ -94,6 +100,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def model_outbound_allowed_host_set(self) -> set[str]:
+        return {h.strip().lower() for h in self.model_outbound_allowed_hosts.split(",") if h.strip()}
 
     @property
     def resolved_skills_dir(self) -> Path:
