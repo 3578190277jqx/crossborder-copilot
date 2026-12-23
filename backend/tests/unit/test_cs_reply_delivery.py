@@ -75,37 +75,40 @@ def _draft(db, tenant, sess, run_id=None) -> CustomerMessage:
 
 def test_verify_citations_drops_invented_tags():
     hits = [{"citation_tag": "[source:After-Sales#chunk-0]"}]
-    cited, unverified, mode = _verify_citations(
+    cited, unverified, mode, refs = _verify_citations(
         ["[source:After-Sales#chunk-0]", "[source:Secret Refund Policy#chunk-9]"], hits
     )
     assert [h["citation_tag"] for h in cited] == ["[source:After-Sales#chunk-0]"]
     assert unverified == ["[source:Secret Refund Policy#chunk-9]"]
     assert mode == "partially_unverified"
+    assert refs == []
 
 
-def test_verify_citations_falls_back_to_retrieved_hits_when_model_silent():
+def test_verify_citations_keeps_uncited_hits_as_reference_only():
     hits = [
         {"citation_tag": "[source:A#chunk-0]"},
         {"citation_tag": "[source:B#chunk-1]"},
         {"citation_tag": "[source:C#chunk-2]"},
     ]
-    cited, unverified, mode = _verify_citations([], hits)
-    assert mode == "auto_top_k"
-    assert [h["citation_tag"] for h in cited] == ["[source:A#chunk-0]", "[source:B#chunk-1]"]
+    cited, unverified, mode, refs = _verify_citations([], hits)
+    assert mode == "reference_only"
+    assert cited == []
+    assert [h["citation_tag"] for h in refs] == ["[source:A#chunk-0]", "[source:B#chunk-1]"]
     assert unverified == []
 
 
-def test_verify_citations_all_invented_keeps_real_source():
+def test_verify_citations_all_invented_never_promotes_unverified_hits():
     hits = [{"citation_tag": "[source:A#chunk-0]"}]
-    cited, unverified, mode = _verify_citations(["[source:Fake#chunk-1]"], hits)
+    cited, unverified, mode, refs = _verify_citations(["[source:Fake#chunk-1]"], hits)
     assert unverified == ["[source:Fake#chunk-1]"]
-    assert [h["citation_tag"] for h in cited] == ["[source:A#chunk-0]"]
-    assert mode == "partially_unverified"
+    assert cited == []
+    assert [h["citation_tag"] for h in refs] == ["[source:A#chunk-0]"]
+    assert mode == "unverified_only"
 
 
 def test_verify_citations_without_hits():
-    cited, unverified, mode = _verify_citations([], [])
-    assert cited == [] and unverified == [] and mode == "none"
+    cited, unverified, mode, refs = _verify_citations([], [])
+    assert cited == [] and unverified == [] and mode == "none" and refs == []
 
 
 # ---------------------------------------------------------------- delivery honesty

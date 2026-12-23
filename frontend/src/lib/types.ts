@@ -545,8 +545,17 @@ export interface SupportMessage {
   delivery_attempts: number;
   next_retry_at: string | null;
   last_delivery_error: string;
-  citation_mode: string; // llm_cited | auto_top_k | partially_unverified | none
+  citation_mode: string; // llm_cited | reference_only | unverified_only | partially_unverified | none
   unverified_citations: string[] | null;
+  answerability?: "supported" | "partial" | "insufficient" | null;
+  evidence_gap?: string;
+  reference_candidates?: {
+    citation_tag: string;
+    doc_title?: string;
+    score?: number;
+    snippet?: string;
+    usage?: string;
+  }[];
   // Deterministic grounding audit of fact-bearing sentences against cited chunks.
   grounding: {
     grounding_score?: number | null;
@@ -554,6 +563,15 @@ export interface SupportMessage {
     supported_sentences?: number;
     unsupported_fact_count?: number;
     unsupported_sentences?: { sentence: string; facts: string[] }[];
+    answerability?: string;
+    evidence_gap?: string;
+    reference_candidates?: {
+      citation_tag: string;
+      doc_title?: string;
+      score?: number;
+      snippet?: string;
+      usage?: string;
+    }[];
   };
   created_at: string;
 }

@@ -1,10 +1,19 @@
 {
   "type": "object",
-  "required": ["reply_text", "cited_sources", "confidence", "requires_human_handoff", "handoff_reason"],
+  "required": [
+    "reply_text",
+    "cited_sources",
+    "confidence",
+    "answerability",
+    "requires_human_handoff",
+    "handoff_reason"
+  ],
   "properties": {
     "reply_text": {"type": "string", "minLength": 5},
     "cited_sources": {"type": "array", "items": {"type": "string"}},
     "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "answerability": {"type": "string", "enum": ["supported", "partial", "insufficient"]},
+    "evidence_gap": {"type": "string"},
     "requires_human_handoff": {"type": "boolean"},
     "handoff_reason": {"type": "string"},
     "suggested_internal_action": {"type": "string"}

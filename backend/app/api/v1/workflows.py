@@ -153,6 +153,15 @@ async def trigger_workflow(
     db: Session = Depends(get_db),
 ):
     p = body.payload
+    if workflow_type in ("product_listing", "daily_operation_report") and user.role not in (
+        "admin",
+        "reviewer",
+        "operator",
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Role '{user.role}' cannot trigger operations/listing workflows",
+        )
     if workflow_type == "product_listing":
         pid = p.get("product_id")
         if not pid:
