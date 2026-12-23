@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "hardening/**"]
   pull_request:
 
 jobs:
@@ -22,8 +22,45 @@ jobs:
         run: uv run python -X utf8 scripts/verify_schema.py --from-scratch
       - name: Check offline integration matrix
         run: uv run python -X utf8 scripts/check_integrations.py --offline
-      - name: Run pytest suite
+      - name: Run SQLite pytest suite
         run: uv run pytest -q -rs
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: cb_user
+          POSTGRES_PASSWORD: cb_password
+          POSTGRES_DB: crossborder_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U cb_user -d crossborder_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+psycopg://cb_user:cb_password@127.0.0.1:5432/crossborder_db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: uv sync --extra dev
+      - name: Enable pgvector and migrate PostgreSQL
+        run: uv run python -X utf8 -m app.core.migrate
+      - name: Verify PostgreSQL schema matches models
+        run: uv run python -X utf8 scripts/verify_schema.py
+      - name: Create disposable empty PostgreSQL test database and run pytest
+        run: |
+          uv run python -c "import psycopg; conn = psycopg.connect('postgresql://cb_user:cb_password@127.0.0.1:5432/crossborder_db', autocommit=True); conn.execute('DROP DATABASE IF EXISTS cb_pytest'); conn.execute('CREATE DATABASE cb_pytest'); conn.close()"
+          CROSSBORDER_TEST_POSTGRES_URL="postgresql+psycopg://cb_user:cb_password@127.0.0.1:5432/cb_pytest" uv run pytest -q -rs
 
   frontend:
     runs-on: ubuntu-latest
@@ -40,4 +77,4 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
       - name: TypeScript check & production Vite build
-        run: npm run build
+        run: npx tsc --noEmit && npm run build

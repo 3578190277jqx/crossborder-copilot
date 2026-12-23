@@ -139,10 +139,9 @@ def resolve_and_validate_outbound_url(
     if hostname in _METADATA_HOSTNAMES:
         return False, f"禁止访问云元数据地址 '{hostname}'", [], False
 
-    if hostname in ("localhost", "::1") or hostname.startswith("127."):
+    if hostname == "localhost":
         if allow_local:
-            pinned = "::1" if hostname == "::1" else "127.0.0.1"
-            return True, "ok", [pinned], False
+            return True, "ok", ["127.0.0.1"], False
         return False, f"不允许指向本地回环地址 '{hostname}'", [], False
 
     # Judge IP literals on themselves without calling DNS, preventing a hostile or proxied

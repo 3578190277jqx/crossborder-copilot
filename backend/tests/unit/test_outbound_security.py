@@ -323,3 +323,18 @@ def test_llm_gateway_test_connection_blocks_metadata_without_network(monkeypatch
     )
     assert res["ok"] is False
     assert called is False
+
+
+def test_127_prefixed_hostname_is_dns_validated(monkeypatch):
+    calls = 0
+
+    def metadata_dns(host, port, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 0))]
+
+    monkeypatch.setattr(security_module.socket, "getaddrinfo", metadata_dns)
+    ok, reason = security_module.validate_model_base_url("ollama", "http://127.evil.com:11434")
+    assert ok is False
+    assert calls == 1
+    assert "169.254.169.254" in reason
