@@ -1,7 +1,6 @@
 """Workflow B: Smart Customer Service using LangGraph StateGraph + RAG + Deterministic Order Tools."""
 
 import json
-import re
 import time
 from typing import Any, TypedDict
 
@@ -14,14 +13,18 @@ from app.core.security import detect_prompt_injection, mask_pii
 from app.models.observability import AuditLog
 from app.models.support import CustomerMessage, CustomerSession, SupportTicket
 from app.models.workflow import WorkflowRun
-from app.services.answerability_service import assess_answerability, compact_reference_candidates
+from app.services.answerability_service import (
+    ORDER_NO_RE,
+    assess_answerability,
+    compact_reference_candidates,
+    verified_lookups,
+)
 from app.services.approval_service import create_approval_task
 from app.services.grounding_service import assess_grounding
 from app.services.support_delivery_service import deliver_reply
 from app.skills.executor import skill_executor
 from app.workflows.base import create_or_get_workflow_run, event_broker, execute_workflow_node
 
-_ORDER_NO_RE = re.compile(r"\b(CB-ORD-\d{3,10}|ORD-\d{3,10})\b", re.I)
 _HISTORY_LIMIT = 6
 
 
@@ -186,9 +189,9 @@ async def run_customer_service_workflow(
             )
             # Regex safety extract for order number if LLM missed it
             if not intent.get("extracted_order_no"):
-                m = _ORDER_NO_RE.search(state["customer_message"])
+                m = ORDER_NO_RE.search(state["customer_message"])
                 if m:
-                    intent["extracted_order_no"] = m.group(1).upper()
+                    intent["extracted_order_no"] = m.group(0).upper()
                     intent["needs_order_lookup"] = True
             session.detected_language = intent.get("language", "en")
             if intent.get("extracted_order_no"):
@@ -366,7 +369,7 @@ async def run_customer_service_workflow(
             # Order numbers / ETAs legitimately come from the deterministic tools, not from
             # the knowledge base, so tool output counts as evidence too.
             tool_evidence = [
-                json.dumps(t, ensure_ascii=False, default=str) for t in tool_results
+                json.dumps(t, ensure_ascii=False, default=str) for t in verified_lookups(tool_results)
             ]
             grounding = assess_grounding(
                 reply["reply_text"],

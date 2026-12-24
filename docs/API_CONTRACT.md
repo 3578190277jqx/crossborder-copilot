@@ -231,6 +231,7 @@
 - 重试字段：`delivery_attempts`（已尝试次数）、`next_retry_at`（下次自动重试时间，`null` 表示不再自动重试）、`last_delivery_error`（上次失败原因原文）。退避为 30s/60s/120s…封顶 3600s，最多 6 次后转 `abandoned`。
 - 注意（引用语义）：`citation_mode` ∈ `llm_cited` / `partially_unverified` / `reference_only` / `unverified_only` / `none`；不再将未引用的 top-k 候选自动伪装为 `auto_top_k` 引用。`unverified_citations` 是被丢弃的、模型编造的引用标签；未直接引用的候选文档只放入 `reference_candidates`（`usage="reference_only"`）。
 - 可回答性与事实校验：`answerability` ∈ `supported` / `partial` / `insufficient`；若模型自报非 `supported`、回复出现拒答/无法确认表述、无直接引用且无订单工具命中，或问题中提及的 SKU/订单号/政策编码未出现在已验证依据中，系统强制降级为 `insufficient` 并转人工审批。`grounding` 为确定性审计结果——`grounding_score`（支撑句/含事实句，无事实句时为 `null`）、`checked_sentences`、`supported_sentences`、`unsupported_fact_count`、`unsupported_sentences[]`（`{sentence, facts[]}`），并同步携带 `answerability`、`evidence_gap`、`answerability_reasons`、`missing_query_entities`、`abstention_detected`、`reference_candidates`。`unsupported_fact_count > 0` 或 `answerability != "supported"` 时该回复**不会**自动投递，必然进人工审批。
+- 查询具体订单状态或物流进度时，必须有对应工具返回的同一单号、`found=true` 和有效状态字段。查询未命中时回显的单号不会作为证据，引用通用政策也无法代替订单记录。缺少对应记录时返回 `insufficient` 并转人工。
 ### 7.4 `POST /api/v1/support/sessions/{session_id}/messages`
 - 请求体：`message: string`（字段名 `message`）
 - 响应：`workflow_run_id: string`、`status: string`、`output: object`（RAG 回复在 `output` 内，结构由 `cs_workflow` 决定）

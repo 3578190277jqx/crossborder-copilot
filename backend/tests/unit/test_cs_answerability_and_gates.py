@@ -443,3 +443,67 @@ def test_tiktok_im_maps_to_tiktok_shop_provider(client, db_session):
     assert info["delivery_status"] == "not_configured"
     assert "tiktok_shop" in info["note"]
     assert "未知渠道" not in info["note"]
+
+
+@pytest.mark.parametrize(
+    "intent,order_no,cite,escalate",
+    [
+        ("order_status", "CB-ORD-9999", True, True),
+        ("order_status", "CB-ORD-9999", False, True),
+        ("order_status", "CB-ORD-1001", False, False),
+        ("logistics_tracking", "CB-ORD-1001", False, False),
+        ("logistics_tracking", "CB-ORD-1005", True, True),  # Order exists, no shipment record.
+    ],
+)
+def test_status_requires_matching_tool_record(client, db_session, monkeypatch, intent, order_no, cite, escalate):
+    tenant, _, user, sess = _new_session(db_session, channel="console_simulated")
+    tag = "[source:Shipping Policy#chunk-0]"
+    execute = skill_executor.execute
+
+    async def scripted_reply(*, skill_id, **kwargs):
+        if skill_id == "customer-intent-classifier":
+            return {"language": "zh", "intent": intent, "sentiment": "neutral", "needs_order_lookup": True}
+        if skill_id == "knowledge-retrieval":
+            return {"hits": [{"citation_tag": tag, "content": "Transit times vary by region."}]}
+        if skill_id == "customer-reply-generator":
+            return {
+                "reply_text": "Your order has been delivered.",
+                "cited_sources": [tag] if cite else [],
+                "confidence": 0.99,
+                "answerability": "supported",
+                "requires_human_handoff": False,
+                "handoff_reason": "",
+            }
+        return await execute(skill_id=skill_id, **kwargs)
+
+    monkeypatch.setattr(skill_executor, "execute", scripted_reply)
+    run = asyncio.run(run_customer_service_workflow(
+        db_session, tenant_id=tenant.id, session_id=sess.id,
+        customer_message=f"订单{order_no}送到了吗？", actor_id=user.id,
+    ))
+    output = run.output_payload
+    assert output["requires_human_handoff"] is escalate
+    assert bool(output["approval_id"]) is escalate
+    if escalate:
+        assert run.status == "waiting_approval"
+        assert output["answerability"] == "insufficient"
+        assert order_no in output["grounding"]["missing_query_entities"]
+        assert "delivery" not in output
+    else:
+        assert run.status == "completed"
+        assert output["delivery"]["delivery_status"] == "in_workbench_only"
+
+
+def test_wrong_order_and_echoed_order_number_are_not_evidence():
+    policy = [{"citation_tag": "[source:Policy#chunk-0]", "content": "Example: CB-ORD-123"}]
+    verdict = assess_answerability(
+        customer_message="Has CB-ORD-123 arrived?", intent="order_status",
+        reply_text="It has arrived.", declared_answerability="supported",
+        cited_hits=policy, kb_hits=policy, citation_mode="llm_cited",
+        tool_results=[
+            {"tool": "order-status-query", "found": False, "order_no": "CB-ORD-123"},
+            {"tool": "order-status-query", "found": True, "order_no": "CB-ORD-1234", "status": "delivered"},
+        ],
+    )
+    assert verdict["requires_handoff"]
+    assert "CB-ORD-123" in verdict["missing_query_entities"]

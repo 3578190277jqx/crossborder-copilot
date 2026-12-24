@@ -34,15 +34,29 @@ _ABSTENTION_PATTERNS: list[re.Pattern[str]] = [
 ]
 
 _SKU_RE = re.compile(r"\bCB-[A-Z0-9]{2,}-\d{2,}\b", re.I)
-_ORDER_RE = re.compile(r"\b(?:CB-)?ORD-\d{3,10}\b", re.I)
+ORDER_NO_RE = re.compile(r"\b(?:CB-)?ORD-\d{3,10}\b", re.I | re.ASCII)
 _POLICY_CODE_RE = re.compile(r"\b[A-Z]{2,5}-\d{2,4}\b")
+_STATUS_TOOLS = {"order_status": "order-status-query", "logistics_tracking": "logistics-tracking"}
+_STATUS_FIELDS = {"order-status-query": "status", "logistics-tracking": "current_status"}
+
+
+def verified_lookups(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A miss echoes the supplied number, which is not evidence of an order."""
+    hits = []
+    for row in results:
+        if not isinstance(row, dict) or row.get("found") is not True:
+            continue
+        field = _STATUS_FIELDS.get(row.get("tool"))
+        if field and str(row.get("order_no") or "").strip() and str(row.get(field) or "").strip():
+            hits.append(row)
+    return hits
 
 
 def _extract_query_entities(text: str) -> list[str]:
     """Extract explicit SKU / order / policy codes mentioned in the customer question."""
     raw = text or ""
     entities: list[str] = []
-    for pattern in (_SKU_RE, _ORDER_RE, _POLICY_CODE_RE):
+    for pattern in (_SKU_RE, ORDER_NO_RE, _POLICY_CODE_RE):
         for match in pattern.finditer(raw):
             entities.append(match.group(0).upper())
     return list(dict.fromkeys(entities))
@@ -103,15 +117,21 @@ def assess_answerability(
         if not gap_parts:
             gap_parts.append("回复表达了信息不足或无法确认，需要人工核实。")
 
-    has_tool_hit = any(isinstance(t, dict) and t.get("found") is True for t in (tool_results or []))
-    has_tool_miss = bool(tool_results) and not has_tool_hit
-
-    if has_tool_miss and not cited_hits:
+    hits = verified_lookups(tool_results)
+    required_tool = _STATUS_TOOLS.get(intent)
+    matching_orders = {
+        str(hit["order_no"]).strip().upper()
+        for hit in hits
+        if not required_tool or hit["tool"] == required_tool
+    }
+    # Policy text cannot confirm an individual order, even if it quotes its number.
+    mentioned_orders = set(ORDER_NO_RE.findall(f"{customer_message} {reply_text}".upper()))
+    missing_orders = mentioned_orders - matching_orders
+    if (required_tool and not matching_orders) or missing_orders:
         status = "insufficient"
-        reasons.append("Order/logistics lookup found no matching record and no policy chunk was directly cited")
-        if not gap_parts:
-            gap_parts.append("未查到匹配订单/物流记录，且无直接引用的政策依据。")
-    elif not has_tool_hit and (
+        reasons.append("No matching order or shipment status from the required lookup")
+        gap_parts.append("缺少对应订单或物流状态记录，通用政策无法证明具体订单状态。")
+    elif not hits and (
         not cited_hits or citation_mode in ("none", "reference_only", "unverified_only")
     ):
         status = "insufficient"
@@ -130,9 +150,9 @@ def assess_answerability(
     if query_entities:
         evidence_blob = "\n".join(
             [str(h.get("content") or "") + " " + str(h.get("citation_tag") or "") for h in (cited_hits or [])]
-            + [json.dumps(t, ensure_ascii=False, default=str) for t in (tool_results or [])]
+            + [json.dumps(t, ensure_ascii=False, default=str) for t in hits]
         ).upper()
-        missing_entities = [ent for ent in query_entities if ent not in evidence_blob]
+        missing_entities = [ent for ent in query_entities if ent in missing_orders or ent not in evidence_blob]
         if missing_entities:
             status = "insufficient"
             reasons.append(

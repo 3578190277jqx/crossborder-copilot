@@ -1,7 +1,7 @@
 # CrossBorder Copilot 交接记录（最新）
 
 本文件是**最新**交接入口，取代 [HANDOVER_2026-12-01.md](HANDOVER_2026-12-01.md)（历史内容仍有效）。
-记录时：独立分支 **`hardening/continuous-verify`**（基于 `main = 4884c5a`，**未合并到 `main`、未推送远端**）。
+本轮从 `4884c5a` 开始。2026-12-24 补充了订单与物流证据校验，最新验证结果见 [PROGRESS.md](PROGRESS.md) 末尾。
 
 项目定位：跨境电商 AI Agent SaaS，用于**AI 跨境应用岗位的面试演示与追问**。
 所以判断标准不是"功能多"，而是**每一条结论都能被复验、被追问时不塌**。
@@ -23,7 +23,7 @@
 
 ---
 
-## 2. 当前实测基线（2026-12-23，`python3 scripts/continuous_verify.py --with-docker-pg`）
+## 2. 2026-12-23 实测基线（2026-12-23，`python3 scripts/continuous_verify.py --with-docker-pg`）
 
 | Gate | 数值 / 状态 | 备注 |
 | --- | --- | --- |

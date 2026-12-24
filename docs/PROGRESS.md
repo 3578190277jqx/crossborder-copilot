@@ -810,3 +810,9 @@ Compose 侧补齐了此前未能独立复跑的一项：新建一次性空库后
 ### E. 仍存在的诚实边界
 - 当前沙盒未安装本地 Ollama，故 `tests/e2e/test_three_core_workflows.py:52` 的实时 LLM E2E 在 SQLite 与 PostgreSQL 上均如实标记为 `skipped`（`1 skipped`），`scripts/cs_eval.py` 新增的 live LLM `unanswerable` 用例需在有 Ollama/云端模型凭据的机器上实跑。
 - 四个外部电商平台仍无真实店铺凭据（Amazon SigV4 / TikTok HMAC / eBay offer 发布未实现），保持 `NOT_CONFIGURED`。
+
+## 2026-12-24 客服订单与物流证据复核
+
+订单状态、物流进度分别要求对应工具查到相同单号并返回有效状态。检索到的通用政策和查询失败时回显的单号都不能证明订单已送达。新增 6 项回归测试，覆盖中英文相邻的订单号、未知订单有无引用、订单存在但缺失物流、单号前缀误匹配及正常放行。
+
+使用 `python scripts/continuous_verify.py --with-docker-pg --keep-going` 验证。SQLite 与 PostgreSQL 16 + pgvector 各通过 188 项、跳过 1 项（未运行本地 Ollama 真模型测试）。密钥检查、Alembic、离线渠道检查、TypeScript 及 Vite 生产构建均通过。另用模拟模型回复和本地检索复测了 3 个订单场景，正常订单放行，两种未知订单均进入人工审批。未连接真实投递渠道。
