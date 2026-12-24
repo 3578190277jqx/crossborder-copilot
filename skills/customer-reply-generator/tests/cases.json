@@ -14,6 +14,23 @@
       ],
       "tool_results": []
     },
-    "expected_keys": ["reply_text", "cited_sources", "confidence", "requires_human_handoff"]
+    "expected_keys": ["reply_text", "cited_sources", "confidence", "answerability", "requires_human_handoff"]
+  },
+  {
+    "name": "unanswerable_payment_method_reply",
+    "mode": "live_llm",
+    "input": {
+      "customer_message": "Do you accept cryptocurrency payments for EU orders?",
+      "target_language": "en",
+      "intent": "general_faq",
+      "knowledge_hits": [
+        {
+          "citation_tag": "[source:After-Sales & Return Policy#chunk-0]",
+          "content": "Standard unopened items may be returned within 30 days of delivery with original packaging."
+        }
+      ],
+      "tool_results": []
+    },
+    "expected_keys": ["reply_text", "cited_sources", "confidence", "answerability", "requires_human_handoff"]
   }
 ]

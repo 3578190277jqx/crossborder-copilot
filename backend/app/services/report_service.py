@@ -221,24 +221,33 @@ def validate_report_webhook(url: str) -> tuple[bool, str]:
     return validate_webhook_url(url, allow_http=get_settings().webhook_allow_http)
 
 
-def due_report_dispatches(db: Session, *, limit: int = 50) -> list[DailyReport]:
+def due_report_dispatches(
+    db: Session, *, tenant_id: str | None = None, limit: int = 50
+) -> list[DailyReport]:
     now = datetime.now(UTC)
-    return list(
-        db.scalars(
-            select(DailyReport)
-            .where(
-                DailyReport.webhook_url != "",
-                DailyReport.next_retry_at.is_not(None),
-                DailyReport.next_retry_at <= now,
-            )
-            .order_by(DailyReport.next_retry_at.asc())
-            .limit(limit)
-        ).all()
+    stmt = (
+        select(DailyReport)
+        .where(
+            DailyReport.webhook_url != "",
+            DailyReport.next_retry_at.is_not(None),
+            DailyReport.next_retry_at <= now,
+        )
+        .order_by(DailyReport.next_retry_at.asc())
+        .limit(limit)
     )
+    if tenant_id is not None:
+        stmt = stmt.where(DailyReport.tenant_id == tenant_id)
+    return list(db.scalars(stmt).all())
 
 
-def process_due_report_dispatches(db: Session, *, limit: int = 50, actor_id: str = "scheduler") -> dict[str, Any]:
-    rows = due_report_dispatches(db, limit=limit)
+def process_due_report_dispatches(
+    db: Session,
+    *,
+    tenant_id: str | None = None,
+    limit: int = 50,
+    actor_id: str = "scheduler",
+) -> dict[str, Any]:
+    rows = due_report_dispatches(db, tenant_id=tenant_id, limit=limit)
     stats = {"due": len(rows), "delivered": 0, "still_failed": 0, "abandoned": 0}
     for report in rows:
         result = redispatch_report(db, report=report, actor_id=actor_id)

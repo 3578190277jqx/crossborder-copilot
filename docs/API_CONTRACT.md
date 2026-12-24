@@ -127,6 +127,7 @@
   - `customer_service`：`payload.session_id`、`payload.message`（均必填）
   - `daily_operation_report`：`payload.shop_id?`、`payload.report_date?`、`payload.base_currency?`（默认 `"USD"`）
   - `order_anomaly`：不可运行，返回 400
+- 权限补充：`product_listing` 与 `daily_operation_report` 仅允许 `admin` / `reviewer` / `operator` 触发；`cs_agent` 调用返回 `403`。
 - 响应：`workflow_run_id: string`、`status: string`、`output: object`
 ### 5.5 `GET /api/v1/workflows/schedules/status`
 - 响应：`job_id: "daily_operation_report_job"`、`cron_expression: string`、`enabled: boolean`、`next_run_time: string | null`
@@ -223,17 +224,18 @@
 ### 7.3 `GET /api/v1/support/sessions/{session_id}`
 - 响应顶层 3 块：`session: object`、`messages: Message[]`、`tickets: Ticket[]`
 - `session`：`id`、`customer_name`、`channel`、`detected_language`、`order_no`、`status`、`data_origin`
-- `Message`：`id: string`、`sender: string`、`content: string`、`language: string`、`intent: string`、`confidence: number`、`citations: any[]`、`tool_results: any[]`、`requires_human_handoff: boolean`、`handoff_reason: string | null`、`prompt_injection_flagged: boolean`、`workflow_run_id: string | null`、`delivery_status: string`、`delivery_channel: string`、`delivery_note: string`、`delivered_at: string | null`、`citation_mode: string`、`unverified_citations: string[]`、`created_at: string`
+- `Message`：`id: string`、`sender: string`、`content: string`、`language: string`、`intent: string`、`confidence: number`、`citations: any[]`、`tool_results: any[]`、`requires_human_handoff: boolean`、`handoff_reason: string | null`、`prompt_injection_flagged: boolean`、`workflow_run_id: string | null`、`delivery_status: string`、`delivery_channel: string`、`delivery_note: string`、`delivered_at: string | null`、`citation_mode: string`、`unverified_citations: string[]`、`grounding: object`、`answerability: "supported" | "partial" | "insufficient" | null`、`evidence_gap: string`、`reference_candidates: object[]`、`created_at: string`
 - `Ticket`：`id`、`ticket_type`、`priority`、`summary`、`suggested_action`、`status`、`created_at`
 - 注意（易错）：**引用字段叫 `citations`（数组），不叫 `sources`**；对应 DB `citations_json`。工具调用结果叫 `tool_results`（对应 `tool_results_json`）。消息正文叫 `content`，不叫 `text`/`message`。
 - 注意（投递语义）：`delivery_status` ∈ `draft`（草稿未发送）/ `approved` / `sent`（**仅此值代表客户真的收到**）/ `not_configured`（渠道未接入）/ `in_workbench_only`（站内渠道无外部通道）/ `abandoned`（重试耗尽，需人工处理接入）。未接入平台时**不会**出现 `sent`，前端必须把非 `sent` 显示为未送达并展示 `delivery_note`。
 - 重试字段：`delivery_attempts`（已尝试次数）、`next_retry_at`（下次自动重试时间，`null` 表示不再自动重试）、`last_delivery_error`（上次失败原因原文）。退避为 30s/60s/120s…封顶 3600s，最多 6 次后转 `abandoned`。
-- 注意（引用语义）：`citation_mode` ∈ `llm_cited` / `auto_top_k` / `partially_unverified` / `none`；`unverified_citations` 是被丢弃的、模型编造的引用标签。
-- 事实校验：`grounding` 为确定性审计结果——`grounding_score`（支撑句/含事实句，无事实句时为 `null`）、`checked_sentences`、`supported_sentences`、`unsupported_fact_count`、`unsupported_sentences[]`（`{sentence, facts[]}`）。`unsupported_fact_count > 0` 时该回复**不会**自动投递，必然进人工审批。
+- 注意（引用语义）：`citation_mode` ∈ `llm_cited` / `partially_unverified` / `reference_only` / `unverified_only` / `none`；不再将未引用的 top-k 候选自动伪装为 `auto_top_k` 引用。`unverified_citations` 是被丢弃的、模型编造的引用标签；未直接引用的候选文档只放入 `reference_candidates`（`usage="reference_only"`）。
+- 可回答性与事实校验：`answerability` ∈ `supported` / `partial` / `insufficient`；若模型自报非 `supported`、回复出现拒答/无法确认表述、无直接引用且无订单工具命中，或问题中提及的 SKU/订单号/政策编码未出现在已验证依据中，系统强制降级为 `insufficient` 并转人工审批。`grounding` 为确定性审计结果——`grounding_score`（支撑句/含事实句，无事实句时为 `null`）、`checked_sentences`、`supported_sentences`、`unsupported_fact_count`、`unsupported_sentences[]`（`{sentence, facts[]}`），并同步携带 `answerability`、`evidence_gap`、`answerability_reasons`、`missing_query_entities`、`abstention_detected`、`reference_candidates`。`unsupported_fact_count > 0` 或 `answerability != "supported"` 时该回复**不会**自动投递，必然进人工审批。
+- 查询具体订单状态或物流进度时，必须有对应工具返回的同一单号、`found=true` 和有效状态字段。查询未命中时回显的单号不会作为证据，引用通用政策也无法代替订单记录。缺少对应记录时返回 `insufficient` 并转人工。
 ### 7.4 `POST /api/v1/support/sessions/{session_id}/messages`
 - 请求体：`message: string`（字段名 `message`）
 - 响应：`workflow_run_id: string`、`status: string`、`output: object`（RAG 回复在 `output` 内，结构由 `cs_workflow` 决定）
-- `output` 关键字段：`ai_message_id`、`reply_text`、`cited_sources: string[]`、`citation_mode`、`unverified_citations: string[]`、`confidence`、`requires_human_handoff`、`handoff_reason`、`ticket_id`、`approval_id`、`delivery`（仅低风险自动投递路径）
+- `output` 关键字段：`ai_message_id`、`reply_text`、`cited_sources: string[]`、`citation_mode`、`unverified_citations: string[]`、`answerability`、`evidence_gap`、`reference_candidates`、`grounding`、`confidence`、`requires_human_handoff`、`handoff_reason`、`ticket_id`、`approval_id`、`delivery`（仅低风险自动投递路径）
 - `status` 取值：`completed`（已完成，`delivery` 内含真实投递结果）/ `waiting_approval`（已升级，需人工审批后才会投递）
 ### 7.5 `POST /api/v1/support/sessions/{session_id}/reply-manual`
 - 请求体：`reply_text: string`、`resolve_session: boolean = false`（**不是 `reply`/`content`**）
@@ -241,8 +243,8 @@
 - `DeliveryInfo`：`message_id`、`session_id`、`channel`、`delivery_status`、`delivered_at`、`note`、`approval_id`、`delivered_to_customer: boolean`
 ### 7.5b `POST /api/v1/support/sessions/{session_id}/deliver`
 - 请求体：无
-- 响应：`DeliveryInfo`（同上）；`404` 表示会话不存在或该会话没有 AI 草稿
-- 用途：接入渠道后手动重投最新草稿，无需重跑工作流
+- 响应：`DeliveryInfo`（同上）；`404` 表示会话不存在或该会话没有 AI 草稿；`403` 表示最新 AI 草稿触发了 `requires_human_handoff` 门禁但对应 `support_ticket` 审批任务未处于 `approved` 状态（返回中明确携带当前审批状态 `pending` / `rejected` / `missing`）。
+- 用途：接入渠道后手动重投最新草稿，无需重跑工作流（高风险草稿仍强制要求人工审批通过）。
 ### 7.5c `POST /api/v1/support/sessions/{session_id}/close`
 - 请求体：无
 - 响应：`id: string`、`status: string`（`resolved`）

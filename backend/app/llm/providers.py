@@ -32,16 +32,75 @@ def is_local_endpoint(base_url: str) -> bool:
     return ip.is_loopback or ip.is_private or ip.is_link_local
 
 
-def model_http_client(base_url: str, timeout: float) -> httpx.AsyncClient:
-    """Build a client that does not proxy local model traffic.
+def model_http_client(
+    base_url: str,
+    timeout: float,
+    *,
+    provider: str = "openai_compatible",
+) -> httpx.AsyncClient:
+    """Build a client that avoids proxying local traffic and enforces outbound SSRF pinning.
 
     A system proxy - or a Clash-style TUN adapter that intercepts 127.0.0.1 - turns a
     perfectly healthy local Ollama into `502 Bad Gateway` on embeddings and a multi-second
     hang on chat, which then surfaces as an empty `ReadTimeout`. Loopback and private model
     endpoints therefore ignore proxy environment variables; cloud providers keep honouring
     them, because reaching them may legitimately require one.
+
+    When no proxy env var is active (or the endpoint is local), `PinnedAsyncHTTPTransport`
+    resolves DNS once and pins the socket to the validated IP. When a proxy env var IS active
+    for a cloud endpoint, the hostname must pass `validate_model_base_url` AND belong to the
+    explicit model outbound allowlist so SSRF cannot be smuggled through the proxy.
     """
-    return httpx.AsyncClient(timeout=timeout, trust_env=not is_local_endpoint(base_url))
+    from app.core.config import get_settings
+    from app.core.outbound_guard import (
+        OutboundPolicyError,
+        PinnedAsyncHTTPTransport,
+        get_allowed_model_hosts,
+        has_active_proxy_env,
+        is_host_allowlisted,
+    )
+    from app.core.security import validate_model_base_url
+
+    local = is_local_endpoint(base_url)
+    trust_env = not local
+    settings = get_settings()
+    env = (settings.app_env or "development").strip().lower()
+    allow_local = provider in ("ollama", "openai_compatible")
+    allow_fake_ip = bool(settings.outbound_allow_fake_ip_proxy) or env in (
+        "development",
+        "dev",
+        "test",
+        "local",
+    )
+    allowed_hosts = get_allowed_model_hosts()
+
+    if local or not has_active_proxy_env():
+        transport = PinnedAsyncHTTPTransport(
+            allow_http=True,
+            allow_local=allow_local,
+            allow_fake_ip_for_allowlisted=allow_fake_ip,
+            allowed_hosts=allowed_hosts,
+        )
+        return httpx.AsyncClient(
+            timeout=timeout,
+            trust_env=trust_env,
+            follow_redirects=False,
+            transport=transport,
+        )
+
+    ok, reason = validate_model_base_url(provider, base_url)
+    if not ok:
+        raise OutboundPolicyError(reason)
+    host = (httpx.URL(base_url).host or "").strip().lower()
+    if not is_host_allowlisted(host, allowed_hosts):
+        raise OutboundPolicyError(
+            f"代理模式下仅允许访问白名单云端模型域名，拒绝 '{host}'"
+        )
+    return httpx.AsyncClient(
+        timeout=timeout,
+        trust_env=trust_env,
+        follow_redirects=False,
+    )
 
 
 @dataclass
@@ -125,7 +184,7 @@ async def call_ollama_chat(
     if json_mode:
         payload["format"] = "json"
 
-    async with model_http_client(base_url, timeout) as client:
+    async with model_http_client(base_url, timeout, provider="ollama") as client:
         resp = await client.post(url, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -186,7 +245,7 @@ async def call_openai_compatible_chat(
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    async with model_http_client(base_url, timeout) as client:
+    async with model_http_client(base_url, timeout, provider=provider) as client:
         resp = await client.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -271,7 +330,7 @@ async def call_gemini_chat(
         payload["tools"] = [{"functionDeclarations": decls}]
 
     # Gemini is a public endpoint on a fixed URL, so a system proxy is legitimate here.
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         resp = await client.post(url, params={"key": api_key}, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -313,7 +372,7 @@ async def call_ollama_embed(
     timeout: float = 45.0,
 ) -> list[list[float]]:
     url = f"{base_url.rstrip('/')}/api/embed"
-    async with model_http_client(base_url, timeout) as client:
+    async with model_http_client(base_url, timeout, provider="ollama") as client:
         resp = await client.post(url, json={"model": model, "input": texts})
         if resp.status_code == 404:
             # Fallback for older Ollama endpoints
@@ -338,11 +397,12 @@ async def call_openai_embed(
     model: str,
     texts: list[str],
     timeout: float = 45.0,
+    provider: str = "openai",
 ) -> list[list[float]]:
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    async with model_http_client(base_url, timeout) as client:
+    async with model_http_client(base_url, timeout, provider=provider) as client:
         resp = await client.post(
             f"{base_url.rstrip('/')}/embeddings",
             headers=headers,
@@ -364,7 +424,7 @@ async def call_gemini_embed(
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
     vectors: list[list[float]] = []
     # Fixed public URL: keep honouring the system proxy.
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         for txt in texts:
             resp = await client.post(
                 url,

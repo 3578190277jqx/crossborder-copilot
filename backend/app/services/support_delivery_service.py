@@ -27,6 +27,7 @@ CHANNEL_PROVIDER: dict[str, str | None] = {
     "shopify_inbox": "shopify",
     "amazon_messages": "amazon_sp_api",
     "tiktok_inbox": "tiktok_shop",
+    "tiktok_im": "tiktok_shop",
     "ebay_messages": "ebay",
     # Station-internal channels have no external transport at all.
     "web_widget": None,

@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_roles
 from app.models.support import CustomerMessage, CustomerSession, SupportTicket
 from app.models.tenant import Shop
+from app.models.workflow import ApprovalTask
 from app.services.support_delivery_service import (
     deliver_reply,
     delivery_queue,
@@ -138,6 +139,9 @@ def get_session_detail(session_id: str, user: CurrentUser = Depends(get_current_
                 "citation_mode": m.citation_mode,
                 "unverified_citations": m.unverified_citations,
                 "grounding": m.grounding_json or {},
+                "answerability": (m.grounding_json or {}).get("answerability"),
+                "evidence_gap": (m.grounding_json or {}).get("evidence_gap", ""),
+                "reference_candidates": (m.grounding_json or {}).get("reference_candidates", []),
                 "created_at": m.created_at.isoformat(),
             }
             for m in msgs
@@ -226,6 +230,39 @@ def deliver_latest_draft(
     msg = latest_draft(db, tenant_id=user.tenant_id, session_id=sess.id)
     if msg is None:
         raise HTTPException(status_code=404, detail="No AI draft reply in this session")
+    if msg.requires_human_handoff:
+        if msg.workflow_run_id:
+            task = db.scalar(
+                select(ApprovalTask)
+                .where(
+                    ApprovalTask.tenant_id == user.tenant_id,
+                    ApprovalTask.entity_type == "support_ticket",
+                    ApprovalTask.workflow_run_id == msg.workflow_run_id,
+                )
+                .order_by(ApprovalTask.created_at.desc())
+            )
+        else:
+            candidates = db.scalars(
+                select(ApprovalTask)
+                .where(
+                    ApprovalTask.tenant_id == user.tenant_id,
+                    ApprovalTask.entity_type == "support_ticket",
+                )
+                .order_by(ApprovalTask.created_at.desc())
+            ).all()
+            task = next(
+                (t for t in candidates if (t.payload_json or {}).get("session_id") == sess.id),
+                None,
+            )
+        if task is None or task.status != "approved":
+            approval_state = task.status if task is not None else "missing"
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"该 AI 草稿触发了人工接管门禁，必须先由 reviewer/admin 审批通过才能投递"
+                    f"（当前审批状态：{approval_state}）"
+                ),
+            )
     info = deliver_reply(
         db, tenant_id=user.tenant_id, message=msg, session=sess, actor_id=user.user_id
     )

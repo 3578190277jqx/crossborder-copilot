@@ -751,3 +751,68 @@ Compose 侧补齐了此前未能独立复跑的一项：新建一次性空库后
 - 审批页采用队列与详情双栏，手机上点击任务后焦点移至详情。处理审批时先主动选择批准或驳回，提交按钮在明确选择前禁用。运营账号只读，管理员、审核员的决定仍走原审批接口。
 - 使用本地隔离模拟库复测状态筛选、商品搜索、待审批商品上架禁用、已批准商品 Shopify dry run、Shopify 缺凭据时无对外请求，以及审批详情、决定选择、取消与运营只读。浏览器记录 `decisionWrites=0`，两个页面在 375 px 下的文档宽度均为 375 px。
 - 前端生产构建转换 `2149` 个模块，`✓ built in 4.67s`。后端全量测试在当前 `3513362` 基础的工作区运行，`162 passed in 56.18s`。
+
+
+---
+
+## 2026-12-23 — 持续安全加固、无答案护栏与 PostgreSQL 自动化校验（分支 `hardening/continuous-verify`）
+
+> 本轮按持续“优化 → 红灯证伪 → 校验 → 提交”模式在独立分支 `hardening/continuous-verify`（基线 `main = 4884c5a`）上完成，**未合并到 `main`、未推送远端**。
+
+### A. 基线快照（改动前实测）
+- `verify_schema.py --from-scratch`：27 张表，schema 与模型一致。
+- `check_integrations.py --offline`：1/5 已配置（`csv_file`），4 个 `not_configured`。
+- SQLite `pytest -q -rs`：`161 passed, 1 skipped in 11.87s`（跳过项：`tests/e2e/test_three_core_workflows.py:52: Local Ollama daemon not running`）。
+- 前端 `npx tsc --noEmit && npm run build`：`✓ 2149 modules transformed`、`✓ built in 9.40s`，无 >500 kB chunk 告警。
+
+### B. 三轮原子改造与红灯证伪
+
+1. **Iteration 1 · 出站安全边界闭合（`14cbcce` + `127.evil.com` 精修）**
+   - 新增 `backend/app/core/outbound_guard.py`：`OutboundPolicyError`、`KNOWN_CLOUD_MODEL_HOSTS`、`resolve_and_validate_outbound_url`（DNS 解析失败 fail-closed、IP 字面量先于 `localhost` 判定并移除 `127.` 前缀捷径、`198.18.0.0/15` fake-ip 仅允许白名单域名且受 `APP_ENV` / `OUTBOUND_ALLOW_FAKE_IP_PROXY` 控制）、`_pin_request_to_ip`（保留 `Host` 头与 `str` 类型 `sni_hostname`）、`PinnedHTTPTransport` / `PinnedAsyncHTTPTransport`（单次解析 + 连接层 IP 绑定，闭合 DNS rebinding）。
+   - 接入点：`core/config.py`、`.env.example`、`core/security.py`、`llm/providers.py`（禁用重定向；代理环境变量激活时仅放行白名单云端域名）、`llm/gateway.py`（`chat`/`embed_texts`/`test_connection` 前置校验且不对 `OutboundPolicyError` 重试）、`services/webhook_service.py`（禁用重定向与代理 env，走 `PinnedHTTPTransport`）。
+   - 新增 `backend/tests/unit/test_outbound_security.py`（10 用例，含真实本地 `HTTPServer` 校验与 `127.evil.com` DNS 校验）。
+   - **红灯证伪（对比旧 `HEAD:backend/app/core/security.py`）**：旧实现在 `socket.gaierror` 下返回 `ok=True`，对非白名单域名 `https://evil-proxy-target.example/v1` 命中 `198.18.0.170` 亦返回 `ok=True`。
+
+2. **Iteration 2 · 客服无答案护栏、诚实引用与 HITL/RBAC/多租户修复（`4e591ae`）**
+   - 更新 `skills/customer-reply-generator/{schemas/output.schema.json,SKILL.md,tests/cases.json}`：新增必填 `answerability`（`supported|partial|insufficient`）与 `evidence_gap`。
+   - 新增 `backend/app/services/answerability_service.py`（零网络确定性审计）：汇总模型自报、中英文拒答表述、无直接引用/无工具命中、以及问题中显式 SKU/订单号/政策编码覆盖校验。
+   - 更新 `backend/app/workflows/cs_workflow.py`：移除 `_verify_citations` 的 `auto_top_k` 伪引用兜底（改返回 4 元组，未引用候选只存 `reference_candidates`），将 `handoff_reason` 截断至 255 字符兼容 PostgreSQL `VARCHAR(255)`。
+   - 修复三处安全/功能缺口：`api/v1/support.py` 的 `POST /support/sessions/{id}/deliver` 补齐 `ApprovalTask` 403 门禁并暴露 `answerability`/`evidence_gap`/`reference_candidates`；`api/v1/workflows.py` 阻断 `cs_agent` 触发 `product_listing`/`daily_operation_report`（403）；`services/report_service.py` 与 `api/v1/reports.py` 给 `due_report_dispatches`/`process_due_report_dispatches` 补齐 `tenant_id` 隔离；`services/support_delivery_service.py` 补齐 `tiktok_im -> tiktok_shop` 映射。
+   - 前端 `types.ts`、`pages/Support.tsx`：补 `abandoned` 标签、无依据琥珀告警框，以及独立的「可能相关的参考文档（非直接依据）」虚线区；`scripts/cs_eval.py` 增补 `unanswerable` 用例与 H7 不变量。
+   - 新增 `backend/tests/unit/test_cs_answerability_and_gates.py`（11 用例，含 `rag_benchmark_v1.json` 全量 **52/52** 条无答案查询阻断验证、pending/rejected 草稿 403、RBAC 403、跨租户日报重发隔离）。
+   - **红灯证伪（对比旧 `14cbcce`）**：旧版 `cs_workflow.py` 含 `auto_top_k`、`support_delivery_service.py` 缺 `tiktok_im`、`workflows.py` 缺角色拦截、`support.py` 无 `ApprovalTask` 校验、`report_service.py` 的 `due_report_dispatches` 无 `tenant_id` 参数。
+
+3. **Iteration 3 · 持续校验底座与 PostgreSQL CI**
+   - 升级 `.github/workflows/ci.yml`：新增 `backend-postgres` Job（`pgvector/pgvector:pg16` service，执行 `app.core.migrate`、`verify_schema.py`、新建空库全量 `pytest`）并在前端显式运行 `npx tsc --noEmit`。
+   - 新增跨平台 `scripts/continuous_verify.py`（支持 `--with-docker-pg` / `--postgres-url` / `--skip-frontend` / `--json` / `--keep-going`，含实时进度输出与已跟踪文件硬编码密钥扫描）。
+   - `.gitignore` 补入 `*.db-shm`、`*.db-wal`；更新 `docs/API_CONTRACT.md` 与 `docs/HANDOVER_LATEST.md`。
+
+### C. 最终连续校验结果（`python3 scripts/continuous_verify.py --with-docker-pg`）
+| Gate | 耗时 | 结果 |
+| --- | --- | --- |
+| `secret-hygiene` | 0.20s | PASS（scanned 262 tracked files, 0 issues） |
+| `backend-schema` | 4.14s | PASS（Alembic SQLite from-scratch consistent） |
+| `backend-offline` | 1.32s | PASS（offline channel matrix ok） |
+| `backend-sqlite` | 16.94s | PASS（`182 passed, 1 skipped in 11.86s`） |
+| `backend-postgres` | 26.68s | PASS（`182 passed, 1 skipped in 13.83s`，真实 Docker `pgvector/pgvector:pg16`） |
+| `frontend-build` | 22.03s | PASS（`tsc 0 errors, vite build ok, no >500 kB warning`） |
+
+### D. 隔离联调与浏览器复核（诚实记录）
+- 使用独立临时 SQLite（`/tmp/cb_ui_verify.db`）启动 uvicorn (`127.0.0.1:8000`) 与 Vite dev (`127.0.0.1:5173`)，并预置一条无答案升级会话（`answerability="insufficient"`、`citation_mode="reference_only"`、pending `ApprovalTask`）。
+- **浏览器子代理限制**：访问 `http://localhost:5173/login` 返回 HTTP 200 并渲染登录页，但浏览器环境提交 `POST /api/v1/auth/login` 返回 `403 Forbidden`（该请求未到达 uvicorn 日志，属浏览器沙盒对登录/凭证页面的拦截策略），因此未强行绕过登录检查。
+- **同源 Vite 代理实时 HTTP 复核（经 `http://localhost:5173` → `127.0.0.1:8000`）**：
+  - `POST /api/v1/auth/login` → 200；`GET /api/v1/dashboard/summary` → 200（`data_mode="simulated"`）；
+  - `GET /api/v1/support/sessions/{id}` → 200（`delivery_status="draft"`、`citation_mode="reference_only"`、`answerability="insufficient"`、`citations=[]`、`reference_candidates` 1 条）；
+  - `POST /api/v1/support/sessions/{id}/deliver` → **403**（含 `当前审批状态：pending`）；
+  - `GET /api/v1/products/publish/channels` → 200（`csv_file=True`，4 个电商平台均 `False`）。
+- 复核后已立即终止临时进程并删除 `/tmp/cb_ui_verify.db*` 与临时目录。
+
+### E. 仍存在的诚实边界
+- 当前沙盒未安装本地 Ollama，故 `tests/e2e/test_three_core_workflows.py:52` 的实时 LLM E2E 在 SQLite 与 PostgreSQL 上均如实标记为 `skipped`（`1 skipped`），`scripts/cs_eval.py` 新增的 live LLM `unanswerable` 用例需在有 Ollama/云端模型凭据的机器上实跑。
+- 四个外部电商平台仍无真实店铺凭据（Amazon SigV4 / TikTok HMAC / eBay offer 发布未实现），保持 `NOT_CONFIGURED`。
+
+## 2026-12-24 客服订单与物流证据复核
+
+订单状态、物流进度分别要求对应工具查到相同单号并返回有效状态。检索到的通用政策和查询失败时回显的单号都不能证明订单已送达。新增 6 项回归测试，覆盖中英文相邻的订单号、未知订单有无引用、订单存在但缺失物流、单号前缀误匹配及正常放行。
+
+使用 `python scripts/continuous_verify.py --with-docker-pg --keep-going` 验证。SQLite 与 PostgreSQL 16 + pgvector 各通过 188 项、跳过 1 项（未运行本地 Ollama 真模型测试）。密钥检查、Alembic、离线渠道检查、TypeScript 及 Vite 生产构建均通过。另用模拟模型回复和本地检索复测了 3 个订单场景，正常订单放行，两种未知订单均进入人工审批。未连接真实投递渠道。

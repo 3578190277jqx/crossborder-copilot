@@ -75,7 +75,9 @@ def process_due_dispatches(
     ).all()
     if not rows:
         return {"due": 0, "delivered": 0, "still_failed": 0, "abandoned": 0}
-    return process_due_report_dispatches(db, limit=min(limit, 200), actor_id=user.user_id)
+    return process_due_report_dispatches(
+        db, tenant_id=user.tenant_id, limit=min(limit, 200), actor_id=user.user_id
+    )
 
 
 @router.post("/generate")

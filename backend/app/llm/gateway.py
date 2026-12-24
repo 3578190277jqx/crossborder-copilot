@@ -206,6 +206,29 @@ class UnifiedLLMGateway:
         base_url = target["base_url"]
         api_key = target["api_key"]
 
+        if provider != "gemini" and base_url:
+            from app.core.outbound_guard import OutboundPolicyError
+            from app.core.security import validate_model_base_url
+
+            ok_url, url_reason = validate_model_base_url(provider, base_url)
+            if not ok_url:
+                self._record_log(
+                    tenant_id=tenant_id,
+                    trace_id=trace_id,
+                    provider=provider,
+                    model=model,
+                    call_type=call_type,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    total_tokens=0,
+                    cost_usd=0.0,
+                    latency_ms=0,
+                    status="failed",
+                    error_message=url_reason,
+                    db=db,
+                )
+                raise OutboundPolicyError(f"LLM endpoint blocked ({provider}): {url_reason}")
+
         last_err: Exception | None = None
         for attempt in range(settings.llm_max_retries + 1):
             try:
@@ -261,7 +284,11 @@ class UnifiedLLMGateway:
                 )
                 return res
             except Exception as exc:
+                from app.core.outbound_guard import OutboundPolicyError
+
                 last_err = exc
+                if isinstance(exc, OutboundPolicyError):
+                    break
                 if attempt < settings.llm_max_retries:
                     await asyncio.sleep(0.5 * (2**attempt))
 
@@ -365,6 +392,29 @@ class UnifiedLLMGateway:
         if provider == "local_ngram":
             return [deterministic_ngram_embedding(t) for t in texts], "local_ngram:256"
 
+        if provider != "gemini" and base_url:
+            from app.core.outbound_guard import OutboundPolicyError
+            from app.core.security import validate_model_base_url
+
+            ok_url, url_reason = validate_model_base_url(provider, base_url)
+            if not ok_url:
+                self._record_log(
+                    tenant_id=tenant_id,
+                    trace_id=trace_id,
+                    provider=provider,
+                    model=model,
+                    call_type="embedding",
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    total_tokens=0,
+                    cost_usd=0.0,
+                    latency_ms=0,
+                    status="failed",
+                    error_message=url_reason,
+                    db=db,
+                )
+                raise OutboundPolicyError(f"Embedding endpoint blocked ({provider}): {url_reason}")
+
         try:
             if provider == "ollama":
                 vecs = await call_ollama_embed(
@@ -372,6 +422,7 @@ class UnifiedLLMGateway:
                 )
             elif provider in ("openai", "openai_compatible"):
                 vecs = await call_openai_embed(
+                    provider=provider,
                     base_url=base_url,
                     api_key=api_key,
                     model=model,
@@ -430,6 +481,12 @@ class UnifiedLLMGateway:
         embedding_model: str = "",
     ) -> dict[str, Any]:
         """Real live probe against provider endpoint. Never fakes success."""
+        if provider != "gemini" and base_url:
+            from app.core.security import validate_model_base_url
+
+            ok_url, url_reason = validate_model_base_url(provider, base_url)
+            if not ok_url:
+                return {"ok": False, "provider": provider, "model": model, "error": url_reason}
         try:
             if provider == "ollama":
                 res = await call_ollama_chat(

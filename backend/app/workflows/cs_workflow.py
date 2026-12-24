@@ -1,7 +1,6 @@
 """Workflow B: Smart Customer Service using LangGraph StateGraph + RAG + Deterministic Order Tools."""
 
 import json
-import re
 import time
 from typing import Any, TypedDict
 
@@ -14,13 +13,18 @@ from app.core.security import detect_prompt_injection, mask_pii
 from app.models.observability import AuditLog
 from app.models.support import CustomerMessage, CustomerSession, SupportTicket
 from app.models.workflow import WorkflowRun
+from app.services.answerability_service import (
+    ORDER_NO_RE,
+    assess_answerability,
+    compact_reference_candidates,
+    verified_lookups,
+)
 from app.services.approval_service import create_approval_task
 from app.services.grounding_service import assess_grounding
 from app.services.support_delivery_service import deliver_reply
 from app.skills.executor import skill_executor
 from app.workflows.base import create_or_get_workflow_run, event_broker, execute_workflow_node
 
-_ORDER_NO_RE = re.compile(r"\b(CB-ORD-\d{3,10}|ORD-\d{3,10})\b", re.I)
 _HISTORY_LIMIT = 6
 
 
@@ -42,33 +46,35 @@ def _load_history(db: Session, *, session_id: str, exclude_run_id: str, limit: i
 
 
 def _verify_citations(
-    raw_cited: list[Any] | None, kb_hits: list[dict[str, Any]]
-) -> tuple[list[dict[str, Any]], list[str], str]:
+    raw_cited: list[Any] | None,
+    kb_hits: list[dict[str, Any]],
+    *,
+    answerability: str = "supported",
+) -> tuple[list[dict[str, Any]], list[str], str, list[dict[str, Any]]]:
     """Keep only citation tags that correspond to a chunk retrieved in this turn.
 
-    The model can emit `[source:Some Policy#chunk-9]` for a document it never saw. Storing
-    that as a citation would launder a hallucination into an auditable-looking source, so
-    invented tags are dropped and returned separately for the UI and the audit trail.
+    The model can emit `[source:Some Policy#chunk-9]` for a document it never saw, or return
+    no citations at all on an unanswerable question. Neither invented tags nor un-cited
+    top-k candidates may be promoted into authoritative `cited_hits`. Candidate chunks are
+    returned separately as `reference_hits` so the UI can show them as non-authoritative context.
     """
     by_tag = {h["citation_tag"]: h for h in kb_hits}
     raw = [t for t in (raw_cited or []) if isinstance(t, str)]
     verified = [t for t in raw if t in by_tag]
     unverified = [t for t in raw if t not in by_tag]
+    declared = (answerability or "supported").strip().lower()
 
-    if verified and not unverified:
-        mode = "llm_cited"
-    elif unverified:
-        mode = "partially_unverified"
-    elif kb_hits:
-        mode = "auto_top_k"
-        verified = [h["citation_tag"] for h in kb_hits[:2]]
-    else:
-        mode = "none"
-
-    cited_hits = [by_tag[t] for t in verified if t in by_tag]
-    if not cited_hits:
-        cited_hits = kb_hits[:2]
-    return cited_hits, unverified, mode
+    if declared == "insufficient":
+        mode = "reference_only" if kb_hits else "none"
+        return [], unverified, mode, kb_hits[:2]
+    if verified:
+        mode = "partially_unverified" if unverified else "llm_cited"
+        return [by_tag[t] for t in verified], unverified, mode, []
+    if unverified:
+        return [], unverified, "unverified_only", kb_hits[:2]
+    if kb_hits:
+        return [], [], "reference_only", kb_hits[:2]
+    return [], [], "none", []
 
 
 class CSWorkflowState(TypedDict, total=False):
@@ -183,9 +189,9 @@ async def run_customer_service_workflow(
             )
             # Regex safety extract for order number if LLM missed it
             if not intent.get("extracted_order_no"):
-                m = _ORDER_NO_RE.search(state["customer_message"])
+                m = ORDER_NO_RE.search(state["customer_message"])
                 if m:
-                    intent["extracted_order_no"] = m.group(1).upper()
+                    intent["extracted_order_no"] = m.group(0).upper()
                     intent["needs_order_lookup"] = True
             session.detected_language = intent.get("language", "en")
             if intent.get("extracted_order_no"):
@@ -347,8 +353,13 @@ async def run_customer_service_workflow(
             reasons: list[str] = []
 
             # --- Citation integrity first: tags the model invented must not become sources ---
-            cited_hits, unverified, citation_mode = _verify_citations(reply.get("cited_sources"), kb_hits)
+            cited_hits, unverified, citation_mode, reference_hits = _verify_citations(
+                reply.get("cited_sources"),
+                kb_hits,
+                answerability=str(reply.get("answerability") or "supported"),
+            )
             cited = [h["citation_tag"] for h in cited_hits]
+            reference_candidates = compact_reference_candidates(reference_hits)
             if unverified:
                 reasons.append(
                     f"{len(unverified)} citation tag(s) not present in retrieved chunks were discarded"
@@ -358,7 +369,7 @@ async def run_customer_service_workflow(
             # Order numbers / ETAs legitimately come from the deterministic tools, not from
             # the knowledge base, so tool output counts as evidence too.
             tool_evidence = [
-                json.dumps(t, ensure_ascii=False, default=str) for t in tool_results
+                json.dumps(t, ensure_ascii=False, default=str) for t in verified_lookups(tool_results)
             ]
             grounding = assess_grounding(
                 reply["reply_text"],
@@ -378,6 +389,31 @@ async def run_customer_service_workflow(
                     f"Grounding {grounding['grounding_score']} below threshold {settings.cs_grounding_threshold}"
                 )
 
+            # --- Answerability: retrieved candidates alone do not prove the question is answerable ---
+            answerability_audit = assess_answerability(
+                customer_message=state["customer_message"],
+                intent=str(intent.get("intent") or "general_faq"),
+                reply_text=reply["reply_text"],
+                declared_answerability=reply.get("answerability"),
+                evidence_gap=str(reply.get("evidence_gap") or ""),
+                cited_hits=cited_hits,
+                kb_hits=kb_hits,
+                tool_results=tool_results,
+                citation_mode=citation_mode,
+            )
+            if answerability_audit["requires_handoff"]:
+                reasons.extend(answerability_audit["reasons"])
+
+            grounding_payload = {
+                **grounding,
+                "answerability": answerability_audit["answerability"],
+                "evidence_gap": answerability_audit["evidence_gap"],
+                "answerability_reasons": answerability_audit["reasons"],
+                "missing_query_entities": answerability_audit["missing_query_entities"],
+                "abstention_detected": answerability_audit["abstention_detected"],
+                "reference_candidates": reference_candidates,
+            }
+
             if state.get("injection_flagged"):
                 reasons.append(f"Prompt injection flagged ({', '.join(state.get('injection_rules', []))})")
             if float(reply.get("confidence", 0.0)) < settings.cs_confidence_threshold:
@@ -390,7 +426,7 @@ async def run_customer_service_workflow(
                 reasons.append("No matching knowledge base sources or order records found")
 
             requires_handoff = bool(reply.get("requires_human_handoff")) or len(reasons) > 0
-            handoff_reason = "; ".join(reasons) if reasons else reply.get("handoff_reason", "")
+            handoff_reason = "; ".join(dict.fromkeys(reasons)) if reasons else reply.get("handoff_reason", "")
 
             ai_msg = CustomerMessage(
                 tenant_id=tenant_id,
@@ -403,13 +439,13 @@ async def run_customer_service_workflow(
                 citations_json=cited_hits,
                 tool_results_json=tool_results,
                 requires_human_handoff=requires_handoff,
-                handoff_reason=handoff_reason,
+                handoff_reason=handoff_reason[:255],
                 prompt_injection_flagged=bool(state.get("injection_flagged")),
                 workflow_run_id=run.id,
                 delivery_status="draft",
                 citation_mode=citation_mode,
                 unverified_citations=unverified,
-                grounding_json=grounding,
+                grounding_json=grounding_payload,
             )
             db.add(ai_msg)
             db.flush()
@@ -452,6 +488,9 @@ async def run_customer_service_workflow(
                         "ai_draft_reply": reply["reply_text"],
                         "cited_sources": cited,
                         "unverified_citations": unverified,
+                        "answerability": answerability_audit["answerability"],
+                        "evidence_gap": answerability_audit["evidence_gap"],
+                        "reference_candidates": reference_candidates,
                     },
                     requested_by=actor_id,
                 )
@@ -464,7 +503,10 @@ async def run_customer_service_workflow(
                 "cited_sources": cited,
                 "citation_mode": citation_mode,
                 "unverified_citations": unverified,
-                "grounding": grounding,
+                "grounding": grounding_payload,
+                "answerability": answerability_audit["answerability"],
+                "evidence_gap": answerability_audit["evidence_gap"],
+                "reference_candidates": reference_candidates,
                 "confidence": ai_msg.confidence,
                 "requires_human_handoff": requires_handoff,
                 "handoff_reason": handoff_reason,

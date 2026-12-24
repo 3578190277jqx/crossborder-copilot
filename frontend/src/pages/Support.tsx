@@ -57,6 +57,7 @@ const DELIVERY_LABEL: Record<string, string> = {
   sent: "已送达客户",
   not_configured: "未送达 · 渠道未接入",
   in_workbench_only: "未送达 · 仅存工作台",
+  abandoned: "已放弃重试 · 需人工处理",
 };
 
 function deliveryTone(status: string): string {
@@ -536,6 +537,12 @@ function MessageBubble({ message }: { message: SupportMessage }) {
   const isAi = message.sender === "ai_draft";
   const citations = message.citations ?? [];
   const tools = message.tool_results ?? [];
+  const answerability = message.answerability ?? message.grounding?.answerability ?? null;
+  const evidenceGap = message.evidence_gap || message.grounding?.evidence_gap || "";
+  const referenceCandidates =
+    message.reference_candidates && message.reference_candidates.length > 0
+      ? message.reference_candidates
+      : message.grounding?.reference_candidates ?? [];
 
   return (
     <div className={cn("flex", isCustomer ? "justify-start" : "justify-end")}>
@@ -565,6 +572,17 @@ function MessageBubble({ message }: { message: SupportMessage }) {
         </div>
 
         <p className="whitespace-pre-wrap break-words text-slate-800">{message.content}</p>
+
+        {!isCustomer && (answerability === "insufficient" || answerability === "partial") ? (
+          <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <p className="font-medium">
+              {answerability === "insufficient"
+                ? "知识库未找到直接依据（以下候选仅作参考，已转人工复核）"
+                : "知识库仅覆盖部分问题（已转人工复核）"}
+            </p>
+            {evidenceGap ? <p className="mt-0.5 text-amber-800">{evidenceGap}</p> : null}
+          </div>
+        ) : null}
 
         {!isCustomer && message.delivery_status !== "sent" && message.delivery_note ? (
           <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700">
@@ -615,8 +633,8 @@ function MessageBubble({ message }: { message: SupportMessage }) {
         ) : null}
 
         {citations.length > 0 ? (
-          <div className="mt-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
-            <p className="text-[11px] font-medium text-slate-500">知识库引用（{citations.length}）</p>
+          <div className="mt-2 rounded-md border border-emerald-200 bg-white px-2 py-1.5">
+            <p className="text-[11px] font-medium text-emerald-700">知识库引用（{citations.length}）</p>
             <ul className="mt-1 space-y-1 text-[11px] text-slate-600">
               {citations.map((c: SupportCitationEntry, idx) => (
                 <li key={idx} className="break-words">
@@ -627,6 +645,23 @@ function MessageBubble({ message }: { message: SupportMessage }) {
                   {typeof c !== "string" && c.content ? (
                     <span className="ml-1 text-slate-500">· {truncate(c.content, 160)}</span>
                   ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {referenceCandidates.length > 0 ? (
+          <div className="mt-2 rounded-md border border-dashed border-amber-300 bg-amber-50/50 px-2 py-1.5">
+            <p className="text-[11px] font-medium text-amber-800">
+              可能相关的参考文档（非直接依据，{referenceCandidates.length}）
+            </p>
+            <ul className="mt-1 space-y-1 text-[11px] text-slate-600">
+              {referenceCandidates.map((c, idx) => (
+                <li key={idx} className="break-words">
+                  <span className="font-mono text-amber-800">{c.citation_tag || c.doc_title || "—"}</span>
+                  {c.score !== undefined ? <span className="ml-1 text-slate-400">score {c.score}</span> : null}
+                  {c.snippet ? <span className="ml-1 text-slate-500">· {truncate(c.snippet, 160)}</span> : null}
                 </li>
               ))}
             </ul>
