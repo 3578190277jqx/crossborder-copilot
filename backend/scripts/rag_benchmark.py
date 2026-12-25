@@ -87,7 +87,7 @@ def latency(values: list[float]) -> dict[str, float]:
     return {"p50_ms": round(median(values), 3), "p95_ms": round(p95, 3)}
 
 
-async def evaluate(spec: dict, dataset_hash: str) -> dict:
+async def evaluate(spec: dict, dataset_hash: str, *, provider: str = "ollama") -> dict:
     engine = create_engine("sqlite+pysqlite:///:memory:")
     rows = []
     index_started = perf_counter()
@@ -106,7 +106,7 @@ async def evaluate(spec: dict, dataset_hash: str) -> dict:
                 stored = await ingest_document(
                     db, tenant_id=tenant.id, kb_id=kb.id, title=document["title"],
                     filename=f"{document['id']}.md", file_bytes=document["text"].encode("utf-8"),
-                    language="en", data_origin=spec["data_origin"], override_embed_provider="ollama",
+                    language="en", data_origin=spec["data_origin"], override_embed_provider=provider,
                 )
                 models.add(stored.metadata_json["embedding_model"])
                 chunk_count += stored.chunk_count
@@ -121,7 +121,7 @@ async def evaluate(spec: dict, dataset_hash: str) -> dict:
                         started = perf_counter()
                         candidates, meta = await retrieve_knowledge(
                             db, tenant_id=tenant.id, kb_id=kb.id, query=query, top_k=RERANK_CANDIDATE_K,
-                            override_embed_provider="ollama", with_meta=True,
+                            override_embed_provider=provider, with_meta=True,
                         )
                         base_ms = (perf_counter() - started) * 1000
                         if meta["degraded"] or meta["embedding_model"] != model or meta["dim_mismatch_chunks"]:
@@ -185,12 +185,24 @@ async def evaluate(spec: dict, dataset_hash: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Write the full machine-readable comparison to stdout")
+    parser.add_argument(
+        "--offline", action="store_true",
+        help="Use deterministic 256-dimensional character n-grams instead of Ollama (pipeline check only)",
+    )
+    parser.add_argument("--output", type=Path, help="Save full UTF-8 JSON to this path")
     args = parser.parse_args()
-    report = asyncio.run(evaluate(*load_dataset()))
+    provider = "local_ngram" if args.offline else "ollama"
+    report = asyncio.run(evaluate(*load_dataset(), provider=provider))
+    report["embedding_provider"] = provider
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
 
+    if args.offline:
+        print("OFFLINE pipeline check: local character n-grams + BM25. Not a BGE-M3 measurement.")
     print(f"{report['dataset']}: {report['cases']} cases, {report['documents']} docs, {report['chunks']} chunks, "
           f"origin={report['data_origin']}, embedding={report['embedding_model']}")
     for method, metrics in report["metrics"].items():

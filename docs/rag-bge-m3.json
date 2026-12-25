@@ -1,0 +1,4272 @@
+{
+  "dataset": "merchant-sop-v1",
+  "dataset_sha256": "61858843610398c1021cdd1610d57420ff35a23b73e3d0b4759991d76e496ddb",
+  "data_origin": "simulated",
+  "documents": 26,
+  "chunks": 26,
+  "cases": 208,
+  "embedding_model": "bge-m3:latest",
+  "top_k": 5,
+  "candidate_k": 12,
+  "indexing_ms": 3996.848,
+  "embedding_usage": {
+    "calls": 234,
+    "estimated_prompt_tokens": 3731,
+    "reranker_model_calls": 0
+  },
+  "latency": {
+    "base": {
+      "p50_ms": 34.929,
+      "p95_ms": 40.015
+    },
+    "reranked": {
+      "p50_ms": 35.035,
+      "p95_ms": 40.14
+    },
+    "reranker_only": {
+      "p50_ms": 0.096,
+      "p95_ms": 0.116
+    }
+  },
+  "metrics": {
+    "base": {
+      "answerable": {
+        "cases": 156,
+        "recall_at_1": 0.9230769230769231,
+        "recall_at_3": 0.967948717948718,
+        "recall_at_5": 0.9935897435897436,
+        "mrr": 0.950534188034188
+      },
+      "exact": {
+        "cases": 52,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0
+      },
+      "paraphrase": {
+        "cases": 52,
+        "recall_at_1": 0.8076923076923077,
+        "recall_at_3": 0.9038461538461539,
+        "recall_at_5": 0.9807692307692307,
+        "mrr": 0.8708333333333333
+      },
+      "cross_language": {
+        "cases": 52,
+        "recall_at_1": 0.9615384615384616,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 0.9807692307692307
+      },
+      "unanswerable": {
+        "cases": 52,
+        "with_results": 52,
+        "empty_result_rate": 0.0
+      }
+    },
+    "reranked": {
+      "answerable": {
+        "cases": 156,
+        "recall_at_1": 0.9230769230769231,
+        "recall_at_3": 0.967948717948718,
+        "recall_at_5": 0.9935897435897436,
+        "mrr": 0.950534188034188
+      },
+      "exact": {
+        "cases": 52,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0
+      },
+      "paraphrase": {
+        "cases": 52,
+        "recall_at_1": 0.8076923076923077,
+        "recall_at_3": 0.9038461538461539,
+        "recall_at_5": 0.9807692307692307,
+        "mrr": 0.8708333333333333
+      },
+      "cross_language": {
+        "cases": 52,
+        "recall_at_1": 0.9615384615384616,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 0.9807692307692307
+      },
+      "unanswerable": {
+        "cases": 52,
+        "with_results": 52,
+        "empty_result_rate": 0.0
+      }
+    }
+  },
+  "rank_changes": {
+    "up": 0,
+    "down": 0,
+    "unchanged": 156
+  },
+  "changed_cases": [],
+  "per_case": [
+    {
+      "id": "return-unused:exact:1",
+      "group": "exact",
+      "query": "RTN-110: what starts the 28 calendar days?",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 65.66069996915758,
+      "rerank_ms": 0.1037000329233706
+    },
+    {
+      "id": "return-unused:exact:2",
+      "group": "exact",
+      "query": "What is the unopened desk accessories return window under RTN-110?",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 62.860499951057136,
+      "rerank_ms": 0.10820000898092985
+    },
+    {
+      "id": "return-unused:paraphrase:1",
+      "group": "paraphrase",
+      "query": "When does the countdown begin if I send back an untouched desk item?",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 36.62079997593537,
+      "rerank_ms": 0.10030000703409314
+    },
+    {
+      "id": "return-unused:paraphrase:2",
+      "group": "paraphrase",
+      "query": "How much time do I have to request a return for sealed office accessories?",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 34.61759997298941,
+      "rerank_ms": 0.10260002454742789
+    },
+    {
+      "id": "return-unused:cross_language:1",
+      "group": "cross_language",
+      "query": "没拆封的桌面配件可以在收货后多久申请退货？",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 34.658499993383884,
+      "rerank_ms": 0.09430001955479383
+    },
+    {
+      "id": "return-unused:cross_language:2",
+      "group": "cross_language",
+      "query": "未使用桌面用品的退货期限按下单还是签收计算？",
+      "expected_file": "return-unused.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 34.4947999692522,
+      "rerank_ms": 0.09350001346319914
+    },
+    {
+      "id": "return-unused:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Under RTN-110, what is the return courier's daily pickup cutoff?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 32.98299998277798,
+      "rerank_ms": 0.09950000094249845
+    },
+    {
+      "id": "return-unused:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RTN-110 的退货邮资由谁支付？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 45.354300003964454,
+      "rerank_ms": 0.09550002869218588
+    },
+    {
+      "id": "return-opened:exact:1",
+      "group": "exact",
+      "query": "RTN-120: what photos start the condition review?",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 45.68859998835251,
+      "rerank_ms": 0.09119999594986439
+    },
+    {
+      "id": "return-opened:exact:2",
+      "group": "exact",
+      "query": "Opened desk accessories under RTN-120 need what evidence?",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 33.75929995672777,
+      "rerank_ms": 0.09540002793073654
+    },
+    {
+      "id": "return-opened:paraphrase:1",
+      "group": "paraphrase",
+      "query": "I have broken the seal on a desk item; what pictures do I need to send?",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 3,
+        "reranked": 3
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 32.83949999604374,
+      "rerank_ms": 0.09940000018104911
+    },
+    {
+      "id": "return-opened:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can support immediately authorize a send-back for an office accessory with the box already opened?",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 33.85479998541996,
+      "rerank_ms": 0.0990999978967011
+    },
+    {
+      "id": "return-opened:cross_language:1",
+      "group": "cross_language",
+      "query": "桌面配件已经拆包，审核前要拍哪些照片？",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 31.643200025428087,
+      "rerank_ms": 0.08599995635449886
+    },
+    {
+      "id": "return-opened:cross_language:2",
+      "group": "cross_language",
+      "query": "开封的桌面用品能直接退吗，还是要先检查成色？",
+      "expected_file": "return-opened.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 33.4411000367254,
+      "rerank_ms": 0.09079999290406704
+    },
+    {
+      "id": "return-opened:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What partial refund percentage does RTN-120 pay for opened accessories?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 33.323600015137345,
+      "rerank_ms": 0.13109995052218437
+    },
+    {
+      "id": "return-opened:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RTN-120 的成色审核几小时内完成？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-opened.md",
+        "reranked": "return-opened.md"
+      },
+      "base_ms": 32.89929998572916,
+      "rerank_ms": 0.09430001955479383
+    },
+    {
+      "id": "damage:exact:1",
+      "group": "exact",
+      "query": "DMG-210: which images prove visible shipment damage?",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 32.42349997162819,
+      "rerank_ms": 0.0950000248849392
+    },
+    {
+      "id": "damage:exact:2",
+      "group": "exact",
+      "query": "What should the customer retain under cracked shipment claim DMG-210?",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 33.656699990388006,
+      "rerank_ms": 0.09859999408945441
+    },
+    {
+      "id": "damage:paraphrase:1",
+      "group": "paraphrase",
+      "query": "A parcel arrived broken; what should the buyer photograph?",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 31.55660000629723,
+      "rerank_ms": 0.0950000248849392
+    },
+    {
+      "id": "damage:paraphrase:2",
+      "group": "paraphrase",
+      "query": "My item is cracked on arrival; can I discard the box while the claim is pending?",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 33.21619995404035,
+      "rerank_ms": 0.10070001007989049
+    },
+    {
+      "id": "damage:cross_language:1",
+      "group": "cross_language",
+      "query": "包裹里的商品破裂了，提交理赔需要拍哪两张图？",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 34.14479998173192,
+      "rerank_ms": 0.08610001532360911
+    },
+    {
+      "id": "damage:cross_language:2",
+      "group": "cross_language",
+      "query": "收货发现商品损坏，原来的快递包装能丢吗？",
+      "expected_file": "damage.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 33.05920003913343,
+      "rerank_ms": 0.08549995254725218
+    },
+    {
+      "id": "damage:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What compensation amount does claim DMG-210 set for a cracked parcel?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 35.17790004843846,
+      "rerank_ms": 0.10240002302452922
+    },
+    {
+      "id": "damage:unanswerable:2",
+      "group": "unanswerable",
+      "query": "DMG-210 指定了哪个独立维修服务商？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "damage.md",
+        "reranked": "damage.md"
+      },
+      "base_ms": 32.15379995526746,
+      "rerank_ms": 0.09250000584870577
+    },
+    {
+      "id": "missing:exact:1",
+      "group": "exact",
+      "query": "MIS-220: what is checked before requesting proof of delivery?",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.453900007065386,
+      "rerank_ms": 0.09679998038336635
+    },
+    {
+      "id": "missing:exact:2",
+      "group": "exact",
+      "query": "When does a delivered-scan case MIS-220 go back to the carrier?",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.2415000195615,
+      "rerank_ms": 0.10210002074018121
+    },
+    {
+      "id": "missing:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Tracking says it arrived but nothing is at the door; what are the next steps?",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.39539996907115,
+      "rerank_ms": 0.10070001007989049
+    },
+    {
+      "id": "missing:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Who should be asked for evidence if nobody at home or the locker has the missing package?",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.00699998019263,
+      "rerank_ms": 0.0982999918051064
+    },
+    {
+      "id": "missing:cross_language:1",
+      "group": "cross_language",
+      "query": "轨迹显示签收但买家没拿到包裹，先核对什么？",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 32.776700041722506,
+      "rerank_ms": 0.0936999567784369
+    },
+    {
+      "id": "missing:cross_language:2",
+      "group": "cross_language",
+      "query": "取件柜和同住人都没有拿到，应找谁提供签收证明？",
+      "expected_file": "missing.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.16420001303777,
+      "rerank_ms": 0.08919998072087765
+    },
+    {
+      "id": "missing:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Does MIS-220 require a police report for a parcel presumed stolen?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 33.605100004933774,
+      "rerank_ms": 0.0961000332608819
+    },
+    {
+      "id": "missing:unanswerable:2",
+      "group": "unanswerable",
+      "query": "MIS-220 承诺在几点前补发？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 32.23990002879873,
+      "rerank_ms": 0.0944999628700316
+    },
+    {
+      "id": "refund-limit:exact:1",
+      "group": "exact",
+      "query": "RFD-315: who approves a cash refund above USD 60?",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 33.96249999059364,
+      "rerank_ms": 0.09619997581467032
+    },
+    {
+      "id": "refund-limit:exact:2",
+      "group": "exact",
+      "query": "Under RFD-315, what status does a refund recommendation have before review?",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 34.34860002016649,
+      "rerank_ms": 0.09970000246539712
+    },
+    {
+      "id": "refund-limit:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Who signs off on a larger-than-allowed cash reimbursement?",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 35.81749997101724,
+      "rerank_ms": 0.09460002183914185
+    },
+    {
+      "id": "refund-limit:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can a customer-service agent directly authorize a refund of sixty-five dollars?",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 34.09189998637885,
+      "rerank_ms": 0.09899999713525176
+    },
+    {
+      "id": "refund-limit:cross_language:1",
+      "group": "cross_language",
+      "query": "超过60美元的现金退款由哪个角色批准？",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 31.82939998805523,
+      "rerank_ms": 0.08939998224377632
+    },
+    {
+      "id": "refund-limit:cross_language:2",
+      "group": "cross_language",
+      "query": "普通客服能不能直接放行较大额的退款？",
+      "expected_file": "refund-limit.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 33.350099984090775,
+      "rerank_ms": 0.08909997995942831
+    },
+    {
+      "id": "refund-limit:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which account receives the refund money under RFD-315?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 30.662300006952137,
+      "rerank_ms": 0.09560002945363522
+    },
+    {
+      "id": "refund-limit:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RFD-315 是否支持分三期退回？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-limit.md",
+        "reranked": "refund-limit.md"
+      },
+      "base_ms": 30.322199978400022,
+      "rerank_ms": 0.09210000280290842
+    },
+    {
+      "id": "refund-clock:exact:1",
+      "group": "exact",
+      "query": "RFD-320: when do the 4–7 business days start?",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 33.182799990754575,
+      "rerank_ms": 0.10149995796382427
+    },
+    {
+      "id": "refund-clock:exact:2",
+      "group": "exact",
+      "query": "Does approval count as provider submission under RFD-320?",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 32.247699971776456,
+      "rerank_ms": 0.09699998190626502
+    },
+    {
+      "id": "refund-clock:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How long should a buyer allow before a processed reimbursement shows up?",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 4,
+        "reranked": 4
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 33.295600034762174,
+      "rerank_ms": 0.09769998723641038
+    },
+    {
+      "id": "refund-clock:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Does the clock for seeing the credit begin when our reviewer says yes?",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 4,
+        "reranked": 4
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 33.572399988770485,
+      "rerank_ms": 0.09779998799785972
+    },
+    {
+      "id": "refund-clock:cross_language:1",
+      "group": "cross_language",
+      "query": "退款交给支付渠道后，预计几个工作日到账？",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 33.07040000800043,
+      "rerank_ms": 0.089599983766675
+    },
+    {
+      "id": "refund-clock:cross_language:2",
+      "group": "cross_language",
+      "query": "到账等待期是从内部审批通过开始计算吗？",
+      "expected_file": "refund-clock.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 31.537900038529187,
+      "rerank_ms": 0.09039998985826969
+    },
+    {
+      "id": "refund-clock:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What exact time does Visa post an RFD-320 cash refund?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 32.32419997220859,
+      "rerank_ms": 0.09869999485090375
+    },
+    {
+      "id": "refund-clock:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RFD-320 给出了周末到账承诺吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 32.60370000498369,
+      "rerank_ms": 0.09679998038336635
+    },
+    {
+      "id": "de-dispatch:exact:1",
+      "group": "exact",
+      "query": "SHP-DE-415: when does the 2–4 business day estimate start?",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 34.3525999924168,
+      "rerank_ms": 0.10170001769438386
+    },
+    {
+      "id": "de-dispatch:exact:2",
+      "group": "exact",
+      "query": "What Germany domestic delivery estimate is given in SHP-DE-415?",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 34.25130003597587,
+      "rerank_ms": 0.1010000123642385
+    },
+    {
+      "id": "de-dispatch:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How soon should a German buyer get a parcel once the courier takes it?",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 33.05299999192357,
+      "rerank_ms": 0.09799998952075839
+    },
+    {
+      "id": "de-dispatch:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Is time spent boxing an order included in the Germany transit estimate?",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 33.337000000756234,
+      "rerank_ms": 0.09669997962191701
+    },
+    {
+      "id": "de-dispatch:cross_language:1",
+      "group": "cross_language",
+      "query": "德国境内派送预计几个工作日？",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 45.205999980680645,
+      "rerank_ms": 0.09099999442696571
+    },
+    {
+      "id": "de-dispatch:cross_language:2",
+      "group": "cross_language",
+      "query": "德国配送的时效从仓库打包开始还是从承运商接收扫描开始？",
+      "expected_file": "de-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 34.01730000041425,
+      "rerank_ms": 0.089899986051023
+    },
+    {
+      "id": "de-dispatch:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which carrier logo does SHP-DE-415 require on Germany customs forms?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 36.74640000099316,
+      "rerank_ms": 0.10440003825351596
+    },
+    {
+      "id": "de-dispatch:unanswerable:2",
+      "group": "unanswerable",
+      "query": "SHP-DE-415 是否承诺德国周日固定上门？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "de-dispatch.md",
+        "reranked": "de-dispatch.md"
+      },
+      "base_ms": 33.750000002328306,
+      "rerank_ms": 0.09360001422464848
+    },
+    {
+      "id": "jp-dispatch:exact:1",
+      "group": "exact",
+      "query": "SHP-JP-425: what is the remote Japanese island time allowance?",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 34.61889998288825,
+      "rerank_ms": 0.09970000246539712
+    },
+    {
+      "id": "jp-dispatch:exact:2",
+      "group": "exact",
+      "query": "Under SHP-JP-425 does main-island pricing still apply?",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 35.35130003001541,
+      "rerank_ms": 0.10090001160278916
+    },
+    {
+      "id": "jp-dispatch:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How much longer should we allow for an offshore address in Japan?",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 34.011000010650605,
+      "rerank_ms": 0.10070001007989049
+    },
+    {
+      "id": "jp-dispatch:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Is there a different price just because the destination is a Japanese outlying island?",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 34.54369999235496,
+      "rerank_ms": 0.10309997014701366
+    },
+    {
+      "id": "jp-dispatch:cross_language:1",
+      "group": "cross_language",
+      "query": "日本离岛通常多等几个工作日？",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 32.00549999019131,
+      "rerank_ms": 0.09190000128000975
+    },
+    {
+      "id": "jp-dispatch:cross_language:2",
+      "group": "cross_language",
+      "query": "送日本偏远岛屿是否仍采用本岛价格？",
+      "expected_file": "jp-dispatch.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 33.045099989976734,
+      "rerank_ms": 0.09290000889450312
+    },
+    {
+      "id": "jp-dispatch:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What ferry company operates the SHP-JP-425 island leg?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 35.165100009180605,
+      "rerank_ms": 0.10249996557831764
+    },
+    {
+      "id": "jp-dispatch:unanswerable:2",
+      "group": "unanswerable",
+      "query": "SHP-JP-425 是否支持日本离岛自提点地图？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "jp-dispatch.md",
+        "reranked": "jp-dispatch.md"
+      },
+      "base_ms": 37.10509999655187,
+      "rerank_ms": 0.0947999651543796
+    },
+    {
+      "id": "customs:exact:1",
+      "group": "exact",
+      "query": "CUS-510: what two items are needed before escalation?",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 47.48120001750067,
+      "rerank_ms": 0.14640000881627202
+    },
+    {
+      "id": "customs:exact:2",
+      "group": "exact",
+      "query": "What must support avoid promising in customs hold CUS-510?",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 48.74599998584017,
+      "rerank_ms": 0.10710000060498714
+    },
+    {
+      "id": "customs:paraphrase:1",
+      "group": "paraphrase",
+      "query": "What should I gather when a shipment is held because paperwork is missing?",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 36.3746999646537,
+      "rerank_ms": 0.10400003520771861
+    },
+    {
+      "id": "customs:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can support estimate the day border processing will finish without a confirmation?",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "refund-clock.md",
+        "reranked": "refund-clock.md"
+      },
+      "base_ms": 34.62979994947091,
+      "rerank_ms": 0.10230002226307988
+    },
+    {
+      "id": "customs:cross_language:1",
+      "group": "cross_language",
+      "query": "海关因文件缺失扣留包裹，升级前要收哪些材料？",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 38.85929996613413,
+      "rerank_ms": 0.10649999603629112
+    },
+    {
+      "id": "customs:cross_language:2",
+      "group": "cross_language",
+      "query": "遇到清关阻塞，客服能自行承诺清关日期吗？",
+      "expected_file": "customs.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 34.294000011868775,
+      "rerank_ms": 0.09270000737160444
+    },
+    {
+      "id": "customs:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What language must a CUS-510 customs invoice use?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 36.74979996867478,
+      "rerank_ms": 0.09940000018104911
+    },
+    {
+      "id": "customs:unanswerable:2",
+      "group": "unanswerable",
+      "query": "CUS-510 规定了海关纸质盖章页的打印尺寸吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "customs.md",
+        "reranked": "customs.md"
+      },
+      "base_ms": 33.77130004810169,
+      "rerank_ms": 0.09029998909682035
+    },
+    {
+      "id": "address:exact:1",
+      "group": "exact",
+      "query": "ADR-610: when can an address be edited?",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 32.9378999886103,
+      "rerank_ms": 0.09550002869218588
+    },
+    {
+      "id": "address:exact:2",
+      "group": "exact",
+      "query": "Who handles redirection after acceptance in ADR-610?",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 34.11139996023849,
+      "rerank_ms": 0.09760004468262196
+    },
+    {
+      "id": "address:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Can an operator fix a mailing address after the courier has the parcel?",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 37.048099969979376,
+      "rerank_ms": 0.10160001693293452
+    },
+    {
+      "id": "address:paraphrase:2",
+      "group": "paraphrase",
+      "query": "What should support do if the buyer moved after parcel handover?",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "missing.md",
+        "reranked": "missing.md"
+      },
+      "base_ms": 34.83069996582344,
+      "rerank_ms": 0.11720001930370927
+    },
+    {
+      "id": "address:cross_language:1",
+      "group": "cross_language",
+      "query": "承运商已经扫描接收，运营还能直接修改收地址吗？",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 35.93080001883209,
+      "rerank_ms": 0.09039998985826969
+    },
+    {
+      "id": "address:cross_language:2",
+      "group": "cross_language",
+      "query": "交给快递后客户搬家，应该怎么请求改派？",
+      "expected_file": "address.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 32.41210000123829,
+      "rerank_ms": 0.09079999290406704
+    },
+    {
+      "id": "address:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What redirection fee does ADR-610 charge buyers?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 32.35490003135055,
+      "rerank_ms": 0.10200001997873187
+    },
+    {
+      "id": "address:unanswerable:2",
+      "group": "unanswerable",
+      "query": "ADR-610 是否给出了澳洲地址邮编校验规则？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 35.607799945864826,
+      "rerank_ms": 0.09090005187317729
+    },
+    {
+      "id": "coldpack:exact:1",
+      "group": "exact",
+      "query": "PKG-710: what separates the gel pack and product?",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 34.20469997217879,
+      "rerank_ms": 0.09580003097653389
+    },
+    {
+      "id": "coldpack:exact:2",
+      "group": "exact",
+      "query": "How many sealed gel packs does PKG-710 require?",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 35.17920000012964,
+      "rerank_ms": 0.09960000170394778
+    },
+    {
+      "id": "coldpack:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How do we put cold material in the shipment without touching the box?",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 4,
+        "reranked": 4
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 35.24940001079813,
+      "rerank_ms": 0.09960000170394778
+    },
+    {
+      "id": "coldpack:paraphrase:2",
+      "group": "paraphrase",
+      "query": "What barrier must a picker insert when using the chilled sleeve?",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 34.28309998707846,
+      "rerank_ms": 0.09809999028220773
+    },
+    {
+      "id": "coldpack:cross_language:1",
+      "group": "cross_language",
+      "query": "隔热冷藏套里要放几个密封冰袋？",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 32.80529996845871,
+      "rerank_ms": 0.08820003131404519
+    },
+    {
+      "id": "coldpack:cross_language:2",
+      "group": "cross_language",
+      "query": "冰袋和商品之间用什么隔开，能直接接触零售盒吗？",
+      "expected_file": "coldpack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 35.41479998966679,
+      "rerank_ms": 0.08670001989230514
+    },
+    {
+      "id": "coldpack:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the target core temperature under PKG-710?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 33.62229996128008,
+      "rerank_ms": 0.09699998190626502
+    },
+    {
+      "id": "coldpack:unanswerable:2",
+      "group": "unanswerable",
+      "query": "PKG-710 要求冷冻冰袋多少分钟？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "coldpack.md",
+        "reranked": "coldpack.md"
+      },
+      "base_ms": 33.750200003851205,
+      "rerank_ms": 0.09310001041740179
+    },
+    {
+      "id": "fragile:exact:1",
+      "group": "exact",
+      "query": "PKG-720: which dividers separate glass items?",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 31.65129997069016,
+      "rerank_ms": 0.09580003097653389
+    },
+    {
+      "id": "fragile:exact:2",
+      "group": "exact",
+      "query": "What check follows the two vertical seals in PKG-720?",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 34.938400029204786,
+      "rerank_ms": 0.11510000331327319
+    },
+    {
+      "id": "fragile:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How should a warehouse stop glasses bumping against each other inside the box?",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 35.0973000167869,
+      "rerank_ms": 0.09629997657611966
+    },
+    {
+      "id": "fragile:paraphrase:2",
+      "group": "paraphrase",
+      "query": "What do pickers do after sealing the carton to check the glass shipment?",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 34.07829999923706,
+      "rerank_ms": 0.09890005458146334
+    },
+    {
+      "id": "fragile:cross_language:1",
+      "group": "cross_language",
+      "query": "玻璃制品之间用什么隔挡包装？",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 32.766400021500885,
+      "rerank_ms": 0.09089999366551638
+    },
+    {
+      "id": "fragile:cross_language:2",
+      "group": "cross_language",
+      "query": "玻璃件外箱竖向贴两道封条后还要做什么测试？",
+      "expected_file": "fragile.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 35.048099991399795,
+      "rerank_ms": 0.08750002598389983
+    },
+    {
+      "id": "fragile:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What carton burst pressure is certified under PKG-720?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 32.54929999820888,
+      "rerank_ms": 0.10139995720237494
+    },
+    {
+      "id": "fragile:unanswerable:2",
+      "group": "unanswerable",
+      "query": "PKG-720 是否给出了允许的玻璃跌落高度？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "fragile.md",
+        "reranked": "fragile.md"
+      },
+      "base_ms": 34.430200001224875,
+      "rerank_ms": 0.08819997310638428
+    },
+    {
+      "id": "bottle-spec:exact:1",
+      "group": "exact",
+      "query": "COV-BTL-815: how is the silicone gasket cleaned?",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 34.920500009320676,
+      "rerank_ms": 0.09570003021508455
+    },
+    {
+      "id": "bottle-spec:exact:2",
+      "group": "exact",
+      "query": "What lid type is on the Cove bottle COV-BTL-815?",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 33.640599984209985,
+      "rerank_ms": 0.09570003021508455
+    },
+    {
+      "id": "bottle-spec:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Can the rubber-like seal in the Cove drink bottle be taken out and washed?",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 34.52759998617694,
+      "rerank_ms": 0.09439996210858226
+    },
+    {
+      "id": "bottle-spec:paraphrase:2",
+      "group": "paraphrase",
+      "query": "How does the cap on the Cove travel flask lock into place?",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 34.058099961839616,
+      "rerank_ms": 0.09450002107769251
+    },
+    {
+      "id": "bottle-spec:cross_language:1",
+      "group": "cross_language",
+      "query": "Cove 随行杯的硅胶密封圈怎么拆洗？",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 33.54530001524836,
+      "rerank_ms": 0.08730002446100116
+    },
+    {
+      "id": "bottle-spec:cross_language:2",
+      "group": "cross_language",
+      "query": "Cove 水壶用的是旋拧锁盖还是按扣盖？",
+      "expected_file": "bottle-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 34.557799983303994,
+      "rerank_ms": 0.08840003283694386
+    },
+    {
+      "id": "bottle-spec:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the overnight heat retention in degrees for COV-BTL-815?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 33.858500013593584,
+      "rerank_ms": 0.10089995339512825
+    },
+    {
+      "id": "bottle-spec:unanswerable:2",
+      "group": "unanswerable",
+      "query": "COV-BTL-815 的杯身是否可以用烤箱消毒？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "bottle-spec.md",
+        "reranked": "bottle-spec.md"
+      },
+      "base_ms": 33.64139999030158,
+      "rerank_ms": 0.09159999899566174
+    },
+    {
+      "id": "lamp-spec:exact:1",
+      "group": "exact",
+      "query": "REE-LMP-825: what power supply is specified?",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 33.670200034976006,
+      "rerank_ms": 0.09709998266771436
+    },
+    {
+      "id": "lamp-spec:exact:2",
+      "group": "exact",
+      "query": "Does the USB-C port on REE-LMP-825 send audio or data?",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 33.77620002720505,
+      "rerank_ms": 0.09809999028220773
+    },
+    {
+      "id": "lamp-spec:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Which adapter should I plug into the Reed desk light?",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 33.56159996474162,
+      "rerank_ms": 0.09620003402233124
+    },
+    {
+      "id": "lamp-spec:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can the connector on the Reed lamp carry a digital signal to a computer?",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 33.97340001538396,
+      "rerank_ms": 0.10230002226307988
+    },
+    {
+      "id": "lamp-spec:cross_language:1",
+      "group": "cross_language",
+      "query": "Reed 台灯应该配多少伏多少安的电源？",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 34.22909998334944,
+      "rerank_ms": 0.09270000737160444
+    },
+    {
+      "id": "lamp-spec:cross_language:2",
+      "group": "cross_language",
+      "query": "灯上的 USB-C 接口可以传输音频或资料吗？",
+      "expected_file": "lamp-spec.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 33.76750001916662,
+      "rerank_ms": 0.08849997539073229
+    },
+    {
+      "id": "lamp-spec:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the maximum lumen output of REE-LMP-825?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 34.196200023870915,
+      "rerank_ms": 0.12260000221431255
+    },
+    {
+      "id": "lamp-spec:unanswerable:2",
+      "group": "unanswerable",
+      "query": "REE-LMP-825 的可调色温范围是多少？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "lamp-spec.md",
+        "reranked": "lamp-spec.md"
+      },
+      "base_ms": 34.8989000194706,
+      "rerank_ms": 0.09240000508725643
+    },
+    {
+      "id": "trail-pack:exact:1",
+      "group": "exact",
+      "query": "PIN-PCK-835: where are the sliders parked for storage?",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 34.58999999566004,
+      "rerank_ms": 0.09250000584870577
+    },
+    {
+      "id": "trail-pack:exact:2",
+      "group": "exact",
+      "query": "What kind of zipper does the Pine trail pack PIN-PCK-835 use?",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 35.89009999996051,
+      "rerank_ms": 0.1441999920643866
+    },
+    {
+      "id": "trail-pack:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How should I position the pulls before putting my empty Pine backpack away?",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 34.21309997793287,
+      "rerank_ms": 0.09570003021508455
+    },
+    {
+      "id": "trail-pack:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Does the trail bag have one pull or a pair on the zipper?",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 34.2409000149928,
+      "rerank_ms": 0.14089996693655849
+    },
+    {
+      "id": "trail-pack:cross_language:1",
+      "group": "cross_language",
+      "query": "松林徒步包空包收纳时，两个拉头要移到哪里？",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 33.92740001436323,
+      "rerank_ms": 0.0887999776750803
+    },
+    {
+      "id": "trail-pack:cross_language:2",
+      "group": "cross_language",
+      "query": "Pine 背包使用双拉头还是单拉头拉链？",
+      "expected_file": "trail-pack.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 31.790100038051605,
+      "rerank_ms": 0.089599983766675
+    },
+    {
+      "id": "trail-pack:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the maximum carry load for PIN-PCK-835?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 33.303999982308596,
+      "rerank_ms": 0.09809999028220773
+    },
+    {
+      "id": "trail-pack:unanswerable:2",
+      "group": "unanswerable",
+      "query": "PIN-PCK-835 的防水等级达到多少？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "trail-pack.md",
+        "reranked": "trail-pack.md"
+      },
+      "base_ms": 32.9121999675408,
+      "rerank_ms": 0.11010002344846725
+    },
+    {
+      "id": "catalog-hold:exact:1",
+      "group": "exact",
+      "query": "CAT-910: who clears a missing-file catalog hold?",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 31.582800031173974,
+      "rerank_ms": 0.09589997353032231
+    },
+    {
+      "id": "catalog-hold:exact:2",
+      "group": "exact",
+      "query": "Can marketing copy generation continue when CAT-910 applies?",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 33.963399997446686,
+      "rerank_ms": 0.09360001422464848
+    },
+    {
+      "id": "catalog-hold:paraphrase:1",
+      "group": "paraphrase",
+      "query": "May a product writer prepare text for a listing while evidence is outstanding?",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 35.08260002126917,
+      "rerank_ms": 0.09669997962191701
+    },
+    {
+      "id": "catalog-hold:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Who removes a listing freeze after the required certificate is checked?",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 36.692599998787045,
+      "rerank_ms": 0.10250002378597856
+    },
+    {
+      "id": "catalog-hold:cross_language:1",
+      "group": "cross_language",
+      "query": "合规文件缺失时商品会怎样，谁可以解除冻结？",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 35.71809997083619,
+      "rerank_ms": 0.08779997006058693
+    },
+    {
+      "id": "catalog-hold:cross_language:2",
+      "group": "cross_language",
+      "query": "商品被暂缓上架期间，还可以生成营销文案吗？",
+      "expected_file": "catalog-hold.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "return-unused.md",
+        "reranked": "return-unused.md"
+      },
+      "base_ms": 36.69779998017475,
+      "rerank_ms": 0.08620001608505845
+    },
+    {
+      "id": "catalog-hold:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What filename convention is prescribed by CAT-910?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 35.040599992498755,
+      "rerank_ms": 0.0923000043258071
+    },
+    {
+      "id": "catalog-hold:unanswerable:2",
+      "group": "unanswerable",
+      "query": "CAT-910 对合规附件设了多大的上传体积上限？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "catalog-hold.md",
+        "reranked": "catalog-hold.md"
+      },
+      "base_ms": 34.57580000394955,
+      "rerank_ms": 0.08979998528957367
+    },
+    {
+      "id": "label-approval:exact:1",
+      "group": "exact",
+      "query": "CAT-920: who approves the marketplace label?",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 46.55099997762591,
+      "rerank_ms": 0.09139999747276306
+    },
+    {
+      "id": "label-approval:exact:2",
+      "group": "exact",
+      "query": "Can the draft analyst serve as the second reviewer under CAT-920?",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 35.77189997304231,
+      "rerank_ms": 0.09460002183914185
+    },
+    {
+      "id": "label-approval:paraphrase:1",
+      "group": "paraphrase",
+      "query": "May the person who wrote the compliance label sign off on their own text?",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 35.28140002163127,
+      "rerank_ms": 0.09579997276887298
+    },
+    {
+      "id": "label-approval:paraphrase:2",
+      "group": "paraphrase",
+      "query": "What extra review is required before publishing a label to the marketplace?",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 35.168300033546984,
+      "rerank_ms": 0.09619997581467032
+    },
+    {
+      "id": "label-approval:cross_language:1",
+      "group": "cross_language",
+      "query": "市场平台合规标签发布前需要什么额外审批？",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 34.89780001109466,
+      "rerank_ms": 0.08490000618621707
+    },
+    {
+      "id": "label-approval:cross_language:2",
+      "group": "cross_language",
+      "query": "撰写合规文案的人能自己作为第二审核人吗？",
+      "expected_file": "label-approval.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 35.331199993379414,
+      "rerank_ms": 0.0860999571159482
+    },
+    {
+      "id": "label-approval:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which exact font size does CAT-920 require for the printed label?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 34.29209999740124,
+      "rerank_ms": 0.10689999908208847
+    },
+    {
+      "id": "label-approval:unanswerable:2",
+      "group": "unanswerable",
+      "query": "CAT-920 是否指定审核审批有效期？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "label-approval.md",
+        "reranked": "label-approval.md"
+      },
+      "base_ms": 35.307499987538904,
+      "rerank_ms": 0.09270000737160444
+    },
+    {
+      "id": "stock-count:exact:1",
+      "group": "exact",
+      "query": "INV-1010: when is a second physical count required?",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 34.40000000409782,
+      "rerank_ms": 0.09659997886046767
+    },
+    {
+      "id": "stock-count:exact:2",
+      "group": "exact",
+      "query": "Which counts must be recorded before an INV-1010 adjustment?",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 35.903000039979815,
+      "rerank_ms": 0.09469996439293027
+    },
+    {
+      "id": "stock-count:paraphrase:1",
+      "group": "paraphrase",
+      "query": "What happens if the shelf count misses the system quantity by three pieces?",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 35.465900029521435,
+      "rerank_ms": 0.09689998114481568
+    },
+    {
+      "id": "stock-count:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can inventory accept a stock correction after only one inconsistent tally?",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 2,
+        "reranked": 2
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 35.854000016115606,
+      "rerank_ms": 0.09619997581467032
+    },
+    {
+      "id": "stock-count:cross_language:1",
+      "group": "cross_language",
+      "query": "盘点发现账实相差三件，是否需要再数一次？",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 36.20580001734197,
+      "rerank_ms": 0.09190000128000975
+    },
+    {
+      "id": "stock-count:cross_language:2",
+      "group": "cross_language",
+      "query": "库存审核员调整库存前需要看到哪两次盘点记录？",
+      "expected_file": "stock-count.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 35.07699997862801,
+      "rerank_ms": 0.08399999933317304
+    },
+    {
+      "id": "stock-count:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which handheld scanner model is mandated for INV-1010?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 35.34020000370219,
+      "rerank_ms": 0.0953000271692872
+    },
+    {
+      "id": "stock-count:unanswerable:2",
+      "group": "unanswerable",
+      "query": "INV-1010 是否规定月末盘点停工几小时？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-count.md",
+        "reranked": "stock-count.md"
+      },
+      "base_ms": 35.740000021178275,
+      "rerank_ms": 0.09519996820017695
+    },
+    {
+      "id": "stock-buffer:exact:1",
+      "group": "exact",
+      "query": "INV-1020: how many units are reserved for replacements?",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 37.29950002161786,
+      "rerank_ms": 0.09940000018104911
+    },
+    {
+      "id": "stock-buffer:exact:2",
+      "group": "exact",
+      "query": "Do INV-1020 reserved units count toward regular sales allocation?",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 35.124999994877726,
+      "rerank_ms": 0.09350001346319914
+    },
+    {
+      "id": "stock-buffer:paraphrase:1",
+      "group": "paraphrase",
+      "query": "How many pieces should we hold back to replace faulty orders?",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 35.21290002390742,
+      "rerank_ms": 0.11580000864341855
+    },
+    {
+      "id": "stock-buffer:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Can ordinary customer orders consume the inventory set aside for swaps?",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 35.81189998658374,
+      "rerank_ms": 0.09590003173798323
+    },
+    {
+      "id": "stock-buffer:cross_language:1",
+      "group": "cross_language",
+      "query": "这个商品要为补发订单保留几件库存？",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 33.82929996587336,
+      "rerank_ms": 0.0874000252224505
+    },
+    {
+      "id": "stock-buffer:cross_language:2",
+      "group": "cross_language",
+      "query": "普通销售的可用量包含换货预留量吗？",
+      "expected_file": "stock-buffer.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 35.42490000836551,
+      "rerank_ms": 0.0847000046633184
+    },
+    {
+      "id": "stock-buffer:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which future date automatically releases the INV-1020 reserve?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 34.75789999356493,
+      "rerank_ms": 0.0982999918051064
+    },
+    {
+      "id": "stock-buffer:unanswerable:2",
+      "group": "unanswerable",
+      "query": "INV-1020 指定了哪一个库区货架存放预留库存？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "stock-buffer.md",
+        "reranked": "stock-buffer.md"
+      },
+      "base_ms": 36.23610001523048,
+      "rerank_ms": 0.09099999442696571
+    },
+    {
+      "id": "payment-duplicate:exact:1",
+      "group": "exact",
+      "query": "PAY-1110: which references are needed for a duplicate charge?",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 40.01479997532442,
+      "rerank_ms": 0.1256999676115811
+    },
+    {
+      "id": "payment-duplicate:exact:2",
+      "group": "exact",
+      "query": "What card detail must not be requested under PAY-1110?",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 34.45950004970655,
+      "rerank_ms": 0.09570003021508455
+    },
+    {
+      "id": "payment-duplicate:paraphrase:1",
+      "group": "paraphrase",
+      "query": "My card was debited twice; which payment identifiers should I give support?",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 37.609899998642504,
+      "rerank_ms": 0.09940000018104911
+    },
+    {
+      "id": "payment-duplicate:paraphrase:2",
+      "group": "paraphrase",
+      "query": "How can the agent investigate a possible double payment without collecting card data?",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 36.09449998475611,
+      "rerank_ms": 0.0990999978967011
+    },
+    {
+      "id": "payment-duplicate:cross_language:1",
+      "group": "cross_language",
+      "query": "客户说被扣款两次，要收集哪些交易参考号？",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 36.21799999382347,
+      "rerank_ms": 0.08650001836940646
+    },
+    {
+      "id": "payment-duplicate:cross_language:2",
+      "group": "cross_language",
+      "query": "处理疑似重复扣款时能要求买家发完整卡号吗？",
+      "expected_file": "payment-duplicate.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 36.82129998924211,
+      "rerank_ms": 0.08750002598389983
+    },
+    {
+      "id": "payment-duplicate:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What bank interchange rate does PAY-1110 state?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 35.93889996409416,
+      "rerank_ms": 0.09889999637380242
+    },
+    {
+      "id": "payment-duplicate:unanswerable:2",
+      "group": "unanswerable",
+      "query": "PAY-1110 允许查询持卡人的银行余额吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "payment-duplicate.md",
+        "reranked": "payment-duplicate.md"
+      },
+      "base_ms": 36.9162000133656,
+      "rerank_ms": 0.089899986051023
+    },
+    {
+      "id": "voucher:exact:1",
+      "group": "exact",
+      "query": "VCH-1120: who approves a substitute discount code?",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 35.02549999393523,
+      "rerank_ms": 0.09490002412348986
+    },
+    {
+      "id": "voucher:exact:2",
+      "group": "exact",
+      "query": "What timestamp is checked under VCH-1120?",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 34.76180002326146,
+      "rerank_ms": 0.09539996972307563
+    },
+    {
+      "id": "voucher:paraphrase:1",
+      "group": "paraphrase",
+      "query": "If my promo coupon stops working, can customer service issue another one?",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 35.6679999968037,
+      "rerank_ms": 0.09380001574754715
+    },
+    {
+      "id": "voucher:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Which time should staff look up before responding to a complaint about an expired promotion?",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 38.16619998542592,
+      "rerank_ms": 0.10400003520771861
+    },
+    {
+      "id": "voucher:cross_language:1",
+      "group": "cross_language",
+      "query": "优惠券过期时应该先核对活动的哪个时间？",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 37.01770002953708,
+      "rerank_ms": 0.09270000737160444
+    },
+    {
+      "id": "voucher:cross_language:2",
+      "group": "cross_language",
+      "query": "要给过期券重新发一个码，谁来审批？",
+      "expected_file": "voucher.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 39.06410001218319,
+      "rerank_ms": 0.08909997995942831
+    },
+    {
+      "id": "voucher:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the maximum percentage off allowed by VCH-1120?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 35.057000000961125,
+      "rerank_ms": 0.09849999332800508
+    },
+    {
+      "id": "voucher:unanswerable:2",
+      "group": "unanswerable",
+      "query": "VCH-1120 有没有提供下一次促销的日程？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "voucher.md",
+        "reranked": "voucher.md"
+      },
+      "base_ms": 35.54210002766922,
+      "rerank_ms": 0.0923000043258071
+    },
+    {
+      "id": "handoff-abuse:exact:1",
+      "group": "exact",
+      "query": "CS-1210: who reviews a threatening message?",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 34.676200011745095,
+      "rerank_ms": 0.12130005052313209
+    },
+    {
+      "id": "handoff-abuse:exact:2",
+      "group": "exact",
+      "query": "What record should be preserved under CS-1210?",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 36.531200050376356,
+      "rerank_ms": 0.09300000965595245
+    },
+    {
+      "id": "handoff-abuse:paraphrase:1",
+      "group": "paraphrase",
+      "query": "What should the bot do if a message sounds threatening?",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 37.30960004031658,
+      "rerank_ms": 0.09359995601698756
+    },
+    {
+      "id": "handoff-abuse:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Should an agent keep a sanitized copy before handing off abusive threats?",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 5,
+        "reranked": 5
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "address.md",
+        "reranked": "address.md"
+      },
+      "base_ms": 37.869199994020164,
+      "rerank_ms": 0.09139999747276306
+    },
+    {
+      "id": "handoff-abuse:cross_language:1",
+      "group": "cross_language",
+      "query": "收到带威胁的客户消息要交给谁，机器人还能继续回吗？",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 38.41099998680875,
+      "rerank_ms": 0.08820003131404519
+    },
+    {
+      "id": "handoff-abuse:cross_language:2",
+      "group": "cross_language",
+      "query": "升级威胁类消息时应保留怎样的片段？",
+      "expected_file": "handoff-abuse.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 35.33139999490231,
+      "rerank_ms": 0.08440000237897038
+    },
+    {
+      "id": "handoff-abuse:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What police contact number does CS-1210 publish?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 35.60979996109381,
+      "rerank_ms": 0.0914999982342124
+    },
+    {
+      "id": "handoff-abuse:unanswerable:2",
+      "group": "unanswerable",
+      "query": "CS-1210 指定了值班主管的私人电话吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-abuse.md",
+        "reranked": "handoff-abuse.md"
+      },
+      "base_ms": 35.03809997346252,
+      "rerank_ms": 0.08890003664419055
+    },
+    {
+      "id": "handoff-privacy:exact:1",
+      "group": "exact",
+      "query": "CS-1220: whose review follows identity-document exposure?",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 36.33039997657761,
+      "rerank_ms": 0.09460002183914185
+    },
+    {
+      "id": "handoff-privacy:exact:2",
+      "group": "exact",
+      "query": "Which content must be masked under CS-1220?",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 36.54830000596121,
+      "rerank_ms": 0.09459996363148093
+    },
+    {
+      "id": "handoff-privacy:paraphrase:1",
+      "group": "paraphrase",
+      "query": "A buyer accidentally attached an ID; what should customer service do with it?",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 38.64469996187836,
+      "rerank_ms": 0.09590003173798323
+    },
+    {
+      "id": "handoff-privacy:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Should an accidentally shared identity document be included in a normal support response?",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 36.854000005405396,
+      "rerank_ms": 0.0936999567784369
+    },
+    {
+      "id": "handoff-privacy:cross_language:1",
+      "group": "cross_language",
+      "query": "客户误发了身份证件，遮盖号码后交给哪个角色？",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 36.88790003070608,
+      "rerank_ms": 0.08699996396899223
+    },
+    {
+      "id": "handoff-privacy:cross_language:2",
+      "group": "cross_language",
+      "query": "普通客服回复里能带上客户误上传的证件吗？",
+      "expected_file": "handoff-privacy.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 39.27419998217374,
+      "rerank_ms": 0.10369997471570969
+    },
+    {
+      "id": "handoff-privacy:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What exact deletion period applies to CS-1220 attachments?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 37.25669998675585,
+      "rerank_ms": 0.09630003478378057
+    },
+    {
+      "id": "handoff-privacy:unanswerable:2",
+      "group": "unanswerable",
+      "query": "CS-1220 具体规定了哪种图像马赛克算法？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "handoff-privacy.md",
+        "reranked": "handoff-privacy.md"
+      },
+      "base_ms": 38.119599979836494,
+      "rerank_ms": 0.08990004425868392
+    },
+    {
+      "id": "report-fx:exact:1",
+      "group": "exact",
+      "query": "RPT-1310: what accompanies a consolidated currency total?",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 36.83410002849996,
+      "rerank_ms": 0.09760004468262196
+    },
+    {
+      "id": "report-fx:exact:2",
+      "group": "exact",
+      "query": "What happens if the snapshot is unavailable under RPT-1310?",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 36.7347999708727,
+      "rerank_ms": 0.09640003554522991
+    },
+    {
+      "id": "report-fx:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Which evidence must be kept alongside a combined total across currencies?",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 38.04719995241612,
+      "rerank_ms": 0.09520002640783787
+    },
+    {
+      "id": "report-fx:paraphrase:2",
+      "group": "paraphrase",
+      "query": "How should the system report a total when it cannot find the day's conversion snapshot?",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 38.95979997469112,
+      "rerank_ms": 0.1651000347919762
+    },
+    {
+      "id": "report-fx:cross_language:1",
+      "group": "cross_language",
+      "query": "多币种汇总的合计要一起存哪些汇率证据？",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 41.196800011675805,
+      "rerank_ms": 0.08969998452812433
+    },
+    {
+      "id": "report-fx:cross_language:2",
+      "group": "cross_language",
+      "query": "找不到汇率快照时日报合计应如何标记？",
+      "expected_file": "report-fx.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 36.11089999321848,
+      "rerank_ms": 0.0901000457815826
+    },
+    {
+      "id": "report-fx:unanswerable:1",
+      "group": "unanswerable",
+      "query": "Which bank's live FX endpoint is mandated by RPT-1310?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 37.04340005060658,
+      "rerank_ms": 0.09539996972307563
+    },
+    {
+      "id": "report-fx:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RPT-1310 设置了汇率波动超过多少就停报吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-fx.md",
+        "reranked": "report-fx.md"
+      },
+      "base_ms": 38.55749999638647,
+      "rerank_ms": 0.09119999594986439
+    },
+    {
+      "id": "report-retry:exact:1",
+      "group": "exact",
+      "query": "RPT-1320: what identifier is reused on retry?",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 40.26159999193624,
+      "rerank_ms": 0.0942000187933445
+    },
+    {
+      "id": "report-retry:exact:2",
+      "group": "exact",
+      "query": "Does RPT-1320 alter the translated copy during a retry?",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 37.29670000029728,
+      "rerank_ms": 0.09700004011392593
+    },
+    {
+      "id": "report-retry:paraphrase:1",
+      "group": "paraphrase",
+      "query": "When the daily brief fails to send, do we need to regenerate the text?",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 37.87870000815019,
+      "rerank_ms": 0.09390001650899649
+    },
+    {
+      "id": "report-retry:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Which existing record should the automation use to send a failed report again?",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 38.58210000908002,
+      "rerank_ms": 0.09679998038336635
+    },
+    {
+      "id": "report-retry:cross_language:1",
+      "group": "cross_language",
+      "query": "日报发送失败重试时应该保留哪个标识？",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 37.02240000711754,
+      "rerank_ms": 0.08889997843652964
+    },
+    {
+      "id": "report-retry:cross_language:2",
+      "group": "cross_language",
+      "query": "重新分发已保存日报会修改译文吗？",
+      "expected_file": "report-retry.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 37.81990002607927,
+      "rerank_ms": 0.08560001151636243
+    },
+    {
+      "id": "report-retry:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the retry limit per hour set by RPT-1320?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 38.90409995801747,
+      "rerank_ms": 0.10000000474974513
+    },
+    {
+      "id": "report-retry:unanswerable:2",
+      "group": "unanswerable",
+      "query": "RPT-1320 支持哪些短信网关供应商？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "report-retry.md",
+        "reranked": "report-retry.md"
+      },
+      "base_ms": 36.5557000041008,
+      "rerank_ms": 0.09350001346319914
+    },
+    {
+      "id": "replacement-part:exact:1",
+      "group": "exact",
+      "query": "STR-46 compatibility in PRT-1410: which bottle fits?",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 37.78300003614277,
+      "rerank_ms": 0.09270000737160444
+    },
+    {
+      "id": "replacement-part:exact:2",
+      "group": "exact",
+      "query": "Can STR-46 be used on the Cove travel bottle per PRT-1410?",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 37.49029996106401,
+      "rerank_ms": 0.13810000382363796
+    },
+    {
+      "id": "replacement-part:paraphrase:1",
+      "group": "paraphrase",
+      "query": "Will the little Cove bottle's spare drinking tube work on the full-size travel one?",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 38.29200001200661,
+      "rerank_ms": 0.10950001887977123
+    },
+    {
+      "id": "replacement-part:paraphrase:2",
+      "group": "paraphrase",
+      "query": "Which version of the Cove bottle uses the replacement straw?",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 39.87709997454658,
+      "rerank_ms": 0.10050000855699182
+    },
+    {
+      "id": "replacement-part:cross_language:1",
+      "group": "cross_language",
+      "query": "STR-46 备件吸管只适配 Cove 哪一款水瓶？",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 38.220099988393486,
+      "rerank_ms": 0.09280000813305378
+    },
+    {
+      "id": "replacement-part:cross_language:2",
+      "group": "cross_language",
+      "query": "Cove 随行款能装 Junior 的替换吸管吗？",
+      "expected_file": "replacement-part.md",
+      "rank": {
+        "base": 1,
+        "reranked": 1
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 38.799499976448715,
+      "rerank_ms": 0.09050004882737994
+    },
+    {
+      "id": "replacement-part:unanswerable:1",
+      "group": "unanswerable",
+      "query": "What is the diameter in millimeters of STR-46 in PRT-1410?",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 38.000899949111044,
+      "rerank_ms": 0.09870005305856466
+    },
+    {
+      "id": "replacement-part:unanswerable:2",
+      "group": "unanswerable",
+      "query": "PRT-1410 提供了 STR-46 的食品接触检测编号吗？",
+      "expected_file": null,
+      "rank": {
+        "base": null,
+        "reranked": null
+      },
+      "result_count": {
+        "base": 5,
+        "reranked": 5
+      },
+      "top1": {
+        "base": "replacement-part.md",
+        "reranked": "replacement-part.md"
+      },
+      "base_ms": 39.92640000069514,
+      "rerank_ms": 0.09459996363148093
+    }
+  ],
+  "embedding_provider": "ollama"
+}
